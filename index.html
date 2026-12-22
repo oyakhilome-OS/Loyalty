@@ -81,6 +81,20 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <h2>Customers</h2>
     <label>Search by name or phone<input id="search" type="search"></label>
     <div id="people"></div>
+    <h2>Rewards</h2>
+    <p id="noReset" hidden>No active reward restarts the card. Tick "Restart the card" on your biggest reward.</p>
+    <div id="rewards"></div>
+    <form id="rw">
+      <h2 id="rwTitle">Add a reward</h2>
+      <label>Reward<input name="rtitle" required placeholder="20% off any style"></label>
+      <label>Type<select name="rtype"><option value="free_service">Free service</option><option value="free_product">Free product</option>
+        <option value="percent">Percentage discount</option><option value="fixed">Rand discount</option><option value="promo">Special promotion</option></select></label>
+      <label>Discount value (percent or rand)<input name="rvalue" type="number" min="0" step="any"></label>
+      <label>Stamps or points needed<input name="rthreshold" type="number" min="1" required></label>
+      <label>Last day available (optional)<input name="rexpires" type="date"></label>
+      <label class="tick"><input name="rresets" type="checkbox">Restart the card when redeemed (deducts what was needed)</label>
+      <button>Save reward</button> <button type="button" class="link" id="rwClear">Clear</button>
+    </form>
     <h2>Your check-in QR code</h2>
     <p>Print this and put it at your counter.</p>
     <div class="qr" id="bizQr"></div>
@@ -112,6 +126,7 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
   <h2 id="pName">Your business</h2>
   <div class="stamps" id="stamps"></div>
   <p id="pReward">Your reward appears here</p>
+  <div id="rewardList"></div>
 </aside>
 </main>
 
@@ -143,7 +158,7 @@ async function run(form, fn) {
 }
 
 function preview() {
-  if (isCustomer) return;
+  if (isCustomer || !$('home').hidden) return;
   const reward = prog.reward.value, n = +prog.threshold.value || 10, stamp = prog.kind.value === 'stamp';
   $('card').style.setProperty('--brand', biz.brand_color.value);
   $('pName').textContent = biz.name.value || 'Your business';
@@ -174,7 +189,7 @@ async function route() {
     if (table === 'visits') q = q.eq('status', 'approved');
     $(el).textContent = check(await q).count;
   }
-  await loadStaff(b, p, r);
+  await loadStaff(b, p);
   show('home', b.name);
 }
 
@@ -220,7 +235,30 @@ const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
 
 // Staff side
-let people = [], reward, programme;
+let people = [], rewards = [], used = new Set(), programme, editing = null;
+const rw = $('rw');
+const live = r => r.active && (!r.expires_at || new Date(r.expires_at) > new Date());
+const sast = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
+function circles(total, filled) {
+  $('stamps').replaceChildren(...Array.from({ length: total <= 20 ? total : 0 }, (_, i) => el('i', '', i < filled ? 'on' : '')));
+}
+function clearReward() { editing = null; rw.reset(); $('rwTitle').textContent = 'Add a reward'; }
+function editReward(r) {
+  editing = r.id; $('rwTitle').textContent = 'Edit reward';
+  rw.rtitle.value = r.title; rw.rtype.value = r.type; rw.rvalue.value = r.value ?? '';
+  rw.rthreshold.value = r.threshold; rw.rresets.checked = r.resets_card;
+  rw.rexpires.value = r.expires_at ? sast(r.expires_at) : '';
+  rw.scrollIntoView({ behavior: 'smooth' });
+}
+$('rwClear').onclick = clearReward;
+rw.onsubmit = e => { e.preventDefault(); run(rw, async () => {
+  const data = { title: rw.rtitle.value.trim(), type: rw.rtype.value, threshold: +rw.rthreshold.value,
+    value: rw.rvalue.value === '' ? null : +rw.rvalue.value, resets_card: rw.rresets.checked,
+    expires_at: rw.rexpires.value ? `${rw.rexpires.value}T23:59:59+02:00` : null };
+  check(await (editing ? db.from('rewards').update(data).eq('id', editing)
+    : db.from('rewards').insert({ ...data, business_id: bizId })));
+  clearReward(); await route();
+}); };
 function action(label, fn) {
   const btn = el('button', label); btn.type = 'button';
   btn.onclick = async () => {
@@ -243,23 +281,38 @@ function row(text, ...buttons) {
 function listPeople() {
   const q = $('search').value.toLowerCase();
   const found = people.filter(c => (c.full_name + c.phone).toLowerCase().includes(q));
-  $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: ${c.balance} of ${reward.threshold}`,
+  const open = rewards.filter(live);
+  $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: balance ${c.balance}`,
     action('Add visit', async () => {
       const amount = askAmount();
       if (amount === false || !confirm(`Add a visit for ${c.full_name}?`)) return false;
       await rpc('record_visit', { p_customer: c.id, p_amount: amount });
     }),
-    ...(c.balance >= reward.threshold ? [action('Redeem reward', async () => {
-      if (!confirm(`Give ${c.full_name}: ${reward.title}?`)) return false;
-      await rpc('redeem_reward', { p_customer: c.id, p_reward: reward.id });
-    })] : []),
+    ...open.filter(r => c.balance >= r.threshold && !used.has(`${c.id} ${r.id} ${c.cycle}`))
+      .map(r => action(`Redeem: ${r.title}`, async () => {
+        if (!confirm(`Give ${c.full_name}: ${r.title}?`)) return false;
+        await rpc('redeem_reward', { p_customer: c.id, p_reward: r.id });
+      })),
     action('Copy card link', async () => { await navigator.clipboard.writeText(`${base}?card=${c.card_token}`); return false; })
   )));
   if (!found.length) $('people').textContent = 'No customers found.';
 }
 async function loadStaff(b, p, r) {
-  programme = p; reward = r;
-  $('stamps').querySelectorAll('i').forEach(i => i.className = '');
+  programme = p;
+  rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
+  used = new Set(check(await db.from('reward_redemptions').select('customer_id, reward_id, cycle')
+    .eq('business_id', bizId).order('created_at', { ascending: false })).data.map(x => `${x.customer_id} ${x.reward_id} ${x.cycle}`));
+  const open = rewards.filter(live);
+  circles(open.at(-1)?.threshold ?? 0, 0);
+  $('pReward').textContent = open.map(x => `${x.title} at ${x.threshold}`).join(', ') || 'No active rewards';
+  $('noReset').hidden = open.some(x => x.resets_card);
+  $('rewards').replaceChildren(...rewards.map(x => {
+    const edit = el('button', 'Edit'); edit.type = 'button'; edit.onclick = () => editReward(x);
+    return row(`${x.title} at ${x.threshold}${x.active ? live(x) ? '' : ' (expired)' : ' (off)'}`, edit,
+      action(x.active ? 'Switch off' : 'Switch on', async () => {
+        check(await db.from('rewards').update({ active: !x.active }).eq('id', x.id));
+      }));
+  }));
   const link = `${base}?checkin=${b.checkin_code}`;
   qr('bizQr', link); $('bizLink').href = link;
   const waiting = check(await db.from('visits').select('id, created_at, customers(full_name, phone)')
@@ -309,14 +362,13 @@ async function showCard() {
   const c = await rpc('get_card', { p_token: token });
   if (!c) throw new Error('This card link is not valid.');
   remember(token);
-  const next = c.rewards.find(r => r.threshold > c.balance) || c.rewards.at(-1);
+  const next = c.rewards.length > 0;
   $('card').style.cssText = `--brand:${c.business.color};order:-1;position:static`;
   $('pName').textContent = c.business.name;
-  const n = next && next.threshold <= 20 ? next.threshold : 0;
-  $('stamps').replaceChildren(...Array.from({ length: n }, (_, i) => el('i', '', i < c.balance ? 'on' : '')));
-  $('pReward').textContent = next
-    ? `${c.balance} of ${next.threshold} towards ${next.title}.${next.unlocked ? ' Unlocked! Show this to staff.' : ''}`
-    : `Your balance: ${c.balance}`;
+  circles(c.rewards.at(-1)?.threshold ?? 0, c.balance);
+  $('pReward').textContent = next ? `Your balance: ${c.balance}` : `Your balance: ${c.balance}. No rewards are available right now.`;
+  $('rewardList').replaceChildren(...c.rewards.map(r => row(`${r.title} at ${r.threshold}: ${
+    r.unlocked ? 'unlocked, show this to staff' : c.balance >= r.threshold ? 'already claimed' : `${r.threshold - c.balance} to go`}`)));
   $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
   if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false; }
   qr('cardQr', location.href);
