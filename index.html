@@ -24,6 +24,12 @@ button:disabled{opacity:.6}
 .stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--brand,#12372a)}
 .stamps i.on{border-style:solid;background:var(--brand,#12372a)}
 [hidden]{display:none!important}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:24px}
+.metrics div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.metrics b{display:block;font-size:26px}.metrics small{display:block;color:#56665f}
+.bars{display:flex;gap:6px;align-items:flex-end;height:110px;margin-bottom:24px}
+.bars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px}
+.bars i{width:100%;background:var(--deep);border-radius:3px 3px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
 .row button{padding:8px 12px;font-size:14px}
 .qr{background:#fff;padding:12px;width:max-content}
@@ -72,12 +78,13 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
   </form>
 
   <div id="home" hidden>
-    <p><strong id="cCount"></strong> customers</p>
-    <p><strong id="vCount"></strong> approved visits</p>
-    <p><strong id="rCount"></strong> rewards redeemed</p>
+    <div class="metrics" id="metrics"></div>
     <h2>Waiting for approval</h2>
     <button class="link" type="button" id="refresh">Refresh list</button>
     <div id="pending"></div>
+    <div id="charts"></div>
+    <h2>Recent activity</h2>
+    <div id="activity"></div>
     <h2>Customers</h2>
     <label>Search by name or phone<input id="search" type="search"></label>
     <label>Show<select id="filter"></select></label>
@@ -199,11 +206,6 @@ async function route() {
   if (!p || !r) { preview(); return show('prog', 'Set up your loyalty programme'); }
   prog.kind.value = p.kind; prog.reward.value = r.title; prog.threshold.value = r.threshold;
   preview();
-  for (const [el, table] of [['cCount','customers'], ['vCount','visits'], ['rCount','reward_redemptions']]) {
-    let q = db.from(table).select('*', { count: 'exact', head: true }).eq('business_id', bizId);
-    if (table === 'visits') q = q.eq('status', 'approved');
-    $(el).textContent = check(await q).count;
-  }
   await loadStaff(b, p);
   show('home', b.name);
 }
@@ -250,6 +252,63 @@ const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
 
 // Staff side
+async function fetchAll(query) {  // Supabase returns at most 1000 rows per request
+  const rows = [];
+  for (;;) {
+    const page = check(await query().range(rows.length, rows.length + 999)).data;
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+function dashboard(visits, claims) {
+  const done = visits.filter(v => v.status === 'approved');
+  const age = d => (Date.now() - new Date(d)) / DAY;
+  const counts = {}, repeats = [];
+  for (const v of done) {
+    counts[v.customer_id] = (counts[v.customer_id] || 0) + 1;
+    if (counts[v.customer_id] > 1) repeats.push(v);
+  }
+  const ids = (from, to) => new Set(done.filter(v => age(v.created_at) >= from && age(v.created_at) < to).map(v => v.customer_id));
+  const recent = ids(0, 30), before = ids(30, 60);
+  const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : 'n/a';
+  const paid = repeats.filter(v => v.amount != null);
+  $('metrics').replaceChildren(...[
+    ['Customers', people.length, 'registered'],
+    ['Active members', recent.size, 'visited in the last 30 days'],
+    ['Visits', done.length, 'confirmed, all time'],
+    ['Returning customers', pct(Object.values(counts).filter(n => n > 1).length, Object.keys(counts).length), 'of visitors came back'],
+    ['Retention', pct([...before].filter(x => recent.has(x)).length, before.size), 'of visitors 30 to 60 days ago returned in the last 30'],
+    ['Rewards redeemed', claims.length, 'all time'],
+    ['Repeat revenue', paid.length ? `R${paid.reduce((t, v) => t + Number(v.amount), 0).toLocaleString('en-ZA')}` : 'n/a', 'recorded spend after a first visit']
+  ].map(([name, value, note]) => {
+    const d = el('div'); d.append(el('span', name), el('b', value), el('small', note)); return d;
+  }));
+
+  $('charts').replaceChildren(...[['New customers', people], ['Visits', done], ['Repeat visits', repeats], ['Rewards redeemed', claims]]
+    .flatMap(([name, rows]) => {
+      const weeks = Array.from({ length: 8 }, (_, i) => rows.filter(x => Math.floor(age(x.created_at) / 7) === 7 - i).length);
+      const max = Math.max(1, ...weeks), bars = el('div', '', 'bars');
+      bars.setAttribute('role', 'img');
+      bars.setAttribute('aria-label', `${name} per week, oldest first: ${weeks.join(', ')}`);
+      bars.append(...weeks.map((n, i) => {
+        const col = el('span'), bar = el('i');
+        bar.style.height = `${n / max * 70}px`;
+        col.append(el('small', n), bar, el('small', i === 7 ? 'now' : `-${7 - i}w`));
+        return col;
+      }));
+      return [el('h2', `${name} per week`), bars];
+    }));
+
+  const names = Object.fromEntries(people.map(c => [c.id, c.full_name]));
+  const words = { pending: 'checked in (waiting)', approved: 'visit confirmed', rejected: 'check-in rejected', reversed: 'visit reversed' };
+  const feed = [
+    ...people.map(c => [c.created_at, `${c.full_name} joined`]),
+    ...visits.map(v => [v.created_at, `${names[v.customer_id]}: ${words[v.status]}`]),
+    ...claims.map(x => [x.created_at, `${names[x.customer_id]} redeemed ${rewards.find(r => r.id === x.reward_id)?.title ?? 'a reward'}`])
+  ].sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 10);
+  $('activity').replaceChildren(...feed.map(([at, text]) => row(`${day(at)}: ${text}`)));
+  if (!feed.length) $('activity').textContent = 'Nothing yet.';
+}
 let people = [], rewards = [], used = new Set(), programme, editing = null;
 const rw = $('rw');
 const live = r => r.active && (!r.expires_at || new Date(r.expires_at) > new Date());
@@ -365,8 +424,8 @@ function listPeople() {
 async function loadStaff(b, p, r) {
   programme = p;
   rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
-  used = new Set(check(await db.from('reward_redemptions').select('customer_id, reward_id, cycle')
-    .eq('business_id', bizId).order('created_at', { ascending: false })).data.map(x => `${x.customer_id} ${x.reward_id} ${x.cycle}`));
+  const claims = await fetchAll(() => db.from('reward_redemptions').select('*').eq('business_id', bizId).order('created_at').order('id'));
+  used = new Set(claims.map(x => `${x.customer_id} ${x.reward_id} ${x.cycle}`));
   const open = rewards.filter(live);
   circles(open.at(-1)?.threshold ?? 0, 0);
   $('pReward').textContent = open.map(x => `${x.title} at ${x.threshold}`).join(', ') || 'No active rewards';
@@ -391,7 +450,9 @@ async function loadStaff(b, p, r) {
     }),
     action('Reject', async () => { await rpc('reverse_visit', { p_visit: v.id, p_why: 'rejected by staff' }); }))));
   if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
-  people = check(await db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').limit(500)).data;
+  people = await fetchAll(() => db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').order('id'));
+  dashboard(await fetchAll(() => db.from('visits').select('id, customer_id, status, amount, created_at')
+    .eq('business_id', bizId).order('created_at').order('id')), claims);
   listFilters();
   listPeople();
   if (openId) await openProfile(openId);
