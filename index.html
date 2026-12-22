@@ -48,6 +48,7 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
   </form>
 
   <form id="biz" hidden>
+    <p id="staffHint">Joining as staff? Ask the owner to invite this email address, then sign in again. Do not fill in this form.</p>
     <label>Business name<input name="name" required minlength="2" maxlength="100"></label>
     <label>Industry<select name="industry">
       <option value="salon">Salon, barbershop or spa</option><option value="restaurant">Restaurant or café</option>
@@ -118,6 +119,12 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
       <label class="tick"><input name="rresets" type="checkbox">Restart the card when redeemed (deducts what was needed)</label>
       <button>Save reward</button> <button type="button" class="link" id="rwClear">Clear</button>
     </form>
+    <div id="team">
+      <h2>Staff</h2>
+      <p>Invite staff by email. They then create an account with that address.</p>
+      <div id="staff"></div>
+      <form id="invite"><label>Staff email<input name="staffEmail" type="email" required></label><button>Invite</button></form>
+    </div>
     <h2>Your check-in QR code</h2>
     <p>Print this and put it at your counter.</p>
     <div class="qr" id="bizQr"></div>
@@ -138,7 +145,7 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <p>Save this page to get back to your card.</p>
     <div class="qr" id="cardQr"></div>
     <p><a id="book" target="_blank" rel="noopener" hidden>Book or order</a></p>
-    <h2>Your visits</h2><div id="history"></div>
+    <h2 id="yourVisits">Your visits</h2><div id="history"></div>
   </div>
 
   <p id="msg" role="status"></p>
@@ -199,9 +206,11 @@ document.addEventListener('input', preview);
 async function route() {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return show('auth', 'Sign in');
-  const m = check(await db.from('business_members').select('business_id').eq('user_id', session.user.id).limit(1)).data;
+  const mine = async () => check(await db.from('business_members').select('business_id, role').eq('user_id', session.user.id).limit(1)).data;
+  let m = await mine();
+  if (!m.length && (await db.rpc('claim_invite')).data) m = await mine();
   if (!m.length) return show('biz', 'Tell us about your business');
-  bizId = m[0].business_id;
+  bizId = m[0].business_id; isOwner = m[0].role === 'owner';
   const b = check(await db.from('businesses').select('*').eq('id', bizId).single()).data;
   biz.name.value = b.name; biz.brand_color.value = b.brand_color;
   const p = check(await db.from('loyalty_programmes').select('*').eq('business_id', bizId)).data[0];
@@ -235,7 +244,7 @@ biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
     rest.logo_url = db.storage.from('logos').getPublicUrl(path).data.publicUrl;
   }
   const list = (s, sep) => s.split(sep).map(x => x.trim()).filter(Boolean);
-  check(await db.from('businesses').update({ ...rest, name, industry, channels: [channel],
+  check(await db.from('businesses').update({ ...rest, name, industry, terms: { visit: WORDS[industry] }, channels: [channel],
     services: list(services, ','), socials: { links: list(socials, '\n') } }).eq('id', bizId));
   biz.logo.value = '';
   await route();
@@ -260,6 +269,32 @@ const base = location.origin + location.pathname;
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls || '' });
 const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
+
+// Industry wording
+const WORDS = { salon: 'visit', restaurant: 'order', car_wash: 'wash', gym: 'check-in', retail: 'purchase', other: 'visit' };
+let word = 'visit', isOwner = false;
+const plural = () => word === 'wash' ? 'washes' : word + 's';
+const t = text => text.replace(/\b([Vv])isit(s?)\b/g, (_, v, many) => {
+  const w = many ? plural() : word;
+  return v === 'V' ? w[0].toUpperCase() + w.slice(1) : w;
+});
+function wording() {
+  prog.kind.options[0].textContent = t('One stamp per visit');
+  prog.kind.options[1].textContent = t('Fixed points per visit');
+}
+async function loadTeam() {
+  $('team').hidden = !isOwner;
+  if (!isOwner) return;
+  const list = check(await db.from('staff_invites').select('email').eq('business_id', bizId).order('email')).data;
+  $('staff').replaceChildren(...list.map(x => row(x.email, action('Remove', async () => {
+    if (!confirm(`Remove ${x.email}?`)) return false;
+    await rpc('remove_staff', { p_business: bizId, p_email: x.email });
+  }))));
+}
+$('invite').onsubmit = e => { e.preventDefault(); const f = $('invite'); run(f, async () => {
+  check(await db.from('staff_invites').insert({ business_id: bizId, email: f.staffEmail.value.trim().toLowerCase() }));
+  f.reset(); await route();
+}); };
 
 // Staff side
 async function fetchAll(query) {  // Supabase returns at most 1000 rows per request
@@ -291,7 +326,7 @@ function dashboard(visits, claims) {
     ['Rewards redeemed', claims.length, 'all time'],
     ['Repeat revenue', paid.length ? `R${paid.reduce((t, v) => t + Number(v.amount), 0).toLocaleString('en-ZA')}` : 'n/a', 'recorded spend after a first visit']
   ].map(([name, value, note]) => {
-    const d = el('div'); d.append(el('span', name), el('b', value), el('small', note)); return d;
+    const d = el('div'); d.append(el('span', t(name)), el('b', value), el('small', t(note))); return d;
   }));
 
   $('charts').replaceChildren(...[['New customers', people], ['Visits', done], ['Repeat visits', repeats], ['Rewards redeemed', claims]]
@@ -306,14 +341,14 @@ function dashboard(visits, claims) {
         col.append(el('small', n), bar, el('small', i === 7 ? 'now' : `-${7 - i}w`));
         return col;
       }));
-      return [el('h2', `${name} per week`), bars];
+      return [el('h2', `${t(name)} per week`), bars];
     }));
 
   const names = Object.fromEntries(people.map(c => [c.id, c.full_name]));
   const words = { pending: 'checked in (waiting)', approved: 'visit confirmed', rejected: 'check-in rejected', reversed: 'visit reversed' };
   const feed = [
     ...people.map(c => [c.created_at, `${c.full_name} joined`]),
-    ...visits.map(v => [v.created_at, `${names[v.customer_id]}: ${words[v.status]}`]),
+    ...visits.map(v => [v.created_at, `${names[v.customer_id]}: ${t(words[v.status])}`]),
     ...claims.map(x => [x.created_at, `${names[x.customer_id]} redeemed ${rewards.find(r => r.id === x.reward_id)?.title ?? 'a reward'}`])
   ].sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 10);
   $('activity').replaceChildren(...feed.map(([at, text]) => row(`${day(at)}: ${text}`)));
@@ -323,7 +358,7 @@ let people = [], rewards = [], used = new Set(), programme, business, editing = 
 function logo(url) { $('pLogo').hidden = !url; if (url) $('pLogo').src = url; }
 function editMode(on) {
   document.querySelectorAll('.cancel').forEach(x => x.hidden = !on);
-  $('firstReward').hidden = on;
+  $('firstReward').hidden = $('staffHint').hidden = on;
   prog.reward.required = prog.threshold.required = !on;
 }
 $('editBiz').onclick = () => {
@@ -405,18 +440,18 @@ async function openProfile(id) {
   cust.pbirthday.value = c.birthday || ''; cust.pcategory.value = c.category || ''; cust.pconsent.checked = c.marketing_consent;
   const done = visits.filter(v => v.status === 'approved').map(v => +new Date(v.created_at));
   const gap = done.length > 1 ? (done[0] - done.at(-1)) / (done.length - 1) : null;
-  $('stats').textContent = [`Joined ${day(c.created_at)}`, `${c.total_visits} visits`, `balance ${c.balance}`,
+  $('stats').textContent = t([`Joined ${day(c.created_at)}`, `${c.total_visits} visits`, `balance ${c.balance}`,
     `${claims.length} rewards redeemed`, c.last_visit ? `last visit ${day(c.last_visit)}` : 'no confirmed visit yet',
     gap ? `next visit expected around ${day(done[0] + gap)}` : 'next visit: needs at least 2 visits',
-    ...(inactive(c) ? ['inactive'] : [])].join(' · ');
+    ...(inactive(c) ? ['inactive'] : [])].join(' · '));
   const words = { pending: 'waiting', approved: 'confirmed', rejected: 'rejected', reversed: 'reversed' };
   const items = [
-    ...visits.map(v => ({ at: v.created_at, text: `Visit ${words[v.status]}${v.amount != null ? `, R${v.amount}` : ''}`,
+    ...visits.map(v => ({ at: v.created_at, text: `${t('Visit')} ${words[v.status]}${v.amount != null ? `, R${v.amount}` : ''}`,
       undo: v.status === 'approved' && v.id })),
     ...claims.map(x => ({ at: x.created_at, text: `Redeemed: ${rewards.find(r => r.id === x.reward_id)?.title ?? 'reward'}` }))
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
   $('timeline').replaceChildren(...items.map(i => row(`${day(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
-    if (!confirm('Reverse this visit and remove what it earned?')) return false;
+    if (!confirm(t('Reverse this visit and remove what it earned?'))) return false;
     await rpc('reverse_visit', { p_visit: i.undo, p_why: 'reversed from profile' });
   })] : []))));
   if (!items.length) $('timeline').textContent = 'Nothing yet.';
@@ -437,9 +472,9 @@ function listPeople() {
     && (!f || (f === 'inactive' ? inactive(c) : 'cat:' + c.category === f)));
   const open = rewards.filter(live);
   $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: balance ${c.balance}`,
-    action('Add visit', async () => {
+    action(t('Add visit'), async () => {
       const amount = askAmount();
-      if (amount === false || !confirm(`Add a visit for ${c.full_name}?`)) return false;
+      if (amount === false || !confirm(`Record ${word} for ${c.full_name}?`)) return false;
       await rpc('record_visit', { p_customer: c.id, p_amount: amount });
     }),
     ...open.filter(r => c.balance >= r.threshold && !used.has(`${c.id} ${r.id} ${c.cycle}`))
@@ -454,6 +489,9 @@ function listPeople() {
 }
 async function loadStaff(b, p, r) {
   programme = p; business = b; editMode(false);
+  word = WORDS[b.industry]; wording();
+  $('editBiz').hidden = $('editProg').hidden = $('rw').hidden = !isOwner;
+  await loadTeam();
   logo(b.logo_url); $('pName').textContent = b.name; $('card').style.setProperty('--brand', b.brand_color);
   rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
   const claims = await fetchAll(() => db.from('reward_redemptions').select('*').eq('business_id', bizId).order('created_at').order('id'));
@@ -464,10 +502,10 @@ async function loadStaff(b, p, r) {
   $('noReset').hidden = open.some(x => x.resets_card);
   $('rewards').replaceChildren(...rewards.map(x => {
     const edit = el('button', 'Edit'); edit.type = 'button'; edit.onclick = () => editReward(x);
-    return row(`${x.title} at ${x.threshold}${x.active ? live(x) ? '' : ' (expired)' : ' (off)'}`, edit,
+    return row(`${x.title} at ${x.threshold}${x.active ? live(x) ? '' : ' (expired)' : ' (off)'}`, ...(!isOwner ? [] : [edit,
       action(x.active ? 'Switch off' : 'Switch on', async () => {
         check(await db.from('rewards').update({ active: !x.active }).eq('id', x.id));
-      }));
+      })]));
   }));
   const link = `${base}?checkin=${b.checkin_code}`;
   qr('bizQr', link); $('bizLink').href = link;
@@ -537,6 +575,8 @@ async function showCard() {
   $('pTerms').textContent = terms.data ? `Terms: ${terms.data}` : '';
   const words = { pending: 'waiting', approved: 'confirmed', rejected: 'not accepted', reversed: 'reversed' };
   $('history').replaceChildren(...c.visits.map(v => row(`${new Date(v.at).toLocaleDateString('en-ZA')}: ${words[v.status]}`)));
+  word = c.business.terms?.visit || 'visit';
+  $('yourVisits').textContent = t('Your visits');
   show('my', `Hi, ${c.name}`);
 }
 
