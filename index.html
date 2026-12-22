@@ -60,24 +60,25 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <label>Website<input name="website" type="url" placeholder="https://"></label>
     <label>Social media links, one per line<textarea name="socials" rows="2"></textarea></label>
     <label>Booking or ordering link<input name="booking_url" type="url" placeholder="https://"></label>
-    <label>Logo image link<input name="logo_url" type="url" placeholder="https://"></label>
+    <label>Logo (PNG, JPG or WebP, up to 1 MB)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
     <label>Brand colour<input name="brand_color" type="color" value="#12372a"></label>
     <label>Message customers by<select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></label>
-    <button>Save business</button>
+    <button>Save business</button> <button type="button" class="link cancel" hidden>Cancel</button>
   </form>
 
   <form id="prog" hidden>
     <label>How customers earn<select name="kind">
       <option value="stamp">One stamp per visit</option><option value="points">Fixed points per visit</option>
       <option value="spend">Points for each rand spent</option></select></label>
-    <label id="rateLabel" hidden><span>Points</span><input name="rate" type="number" min="1" step="1" value="10"></label>
-    <label>Reward<input name="reward" required placeholder="Free haircut"></label>
-    <label>Stamps or points needed<input name="threshold" type="number" min="1" required value="10"></label>
+    <label id="rateLabel" hidden><span>Points</span><input name="rate" type="number" min="0.01" step="any" value="10"></label>
+    <div id="firstReward"><label>Reward<input name="reward" required placeholder="Free haircut"></label>
+    <label>Stamps or points needed<input name="threshold" type="number" min="1" required value="10"></label></div>
     <label>Programme terms<textarea name="terms" rows="3"></textarea></label>
-    <button>Save programme</button>
+    <button>Save programme</button> <button type="button" class="link cancel" hidden>Cancel</button>
   </form>
 
   <div id="home" hidden>
+    <p><button type="button" class="link" id="editBiz">Edit business</button> &nbsp; <button type="button" class="link" id="editProg">Edit programme</button></p>
     <div class="metrics" id="metrics"></div>
     <h2>Waiting for approval</h2>
     <button class="link" type="button" id="refresh">Refresh list</button>
@@ -145,10 +146,12 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
 </section>
 
 <aside class="card" id="card">
+  <img id="pLogo" alt="" hidden style="max-height:56px;max-width:160px">
   <h2 id="pName">Your business</h2>
   <div class="stamps" id="stamps"></div>
   <p id="pReward">Your reward appears here</p>
   <div id="rewardList"></div>
+  <p id="pTerms" style="white-space:pre-line;font-size:13px"></p>
 </aside>
 </main>
 
@@ -224,16 +227,23 @@ $('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
   const f = Object.fromEntries(new FormData(biz));
-  const { channel, services, socials, name, industry, ...rest } = f;
+  const { channel, services, socials, name, industry, logo, ...rest } = f;
   if (!bizId) bizId = check(await db.rpc('create_business', { p_name: name, p_industry: industry })).data;
+  if (logo.size) {
+    const path = `${bizId}/${crypto.randomUUID()}.${logo.type.split('/')[1]}`;
+    check(await db.storage.from('logos').upload(path, logo));
+    rest.logo_url = db.storage.from('logos').getPublicUrl(path).data.publicUrl;
+  }
   const list = (s, sep) => s.split(sep).map(x => x.trim()).filter(Boolean);
   check(await db.from('businesses').update({ ...rest, name, industry, channels: [channel],
     services: list(services, ','), socials: { links: list(socials, '\n') } }).eq('id', bizId));
+  biz.logo.value = '';
   await route();
 }); };
 
 prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
-  const kind = prog.kind.value, rate = +prog.rate.value;
+  const kind = prog.kind.value, rate = kind === 'points' ? Math.round(+prog.rate.value) : +prog.rate.value;
+  if (programme && kind !== programme.kind && !confirm('Existing balances will not be converted. Change how customers earn?')) return;
   check(await db.from('loyalty_programmes').upsert({ business_id: bizId, name: 'Loyalty card', kind,
     per_visit: kind === 'stamp' ? 1 : kind === 'points' ? rate : 0,
     per_currency: kind === 'spend' ? rate : 0, terms_text: prog.terms.value }, { onConflict: 'business_id' }));
@@ -309,7 +319,28 @@ function dashboard(visits, claims) {
   $('activity').replaceChildren(...feed.map(([at, text]) => row(`${day(at)}: ${text}`)));
   if (!feed.length) $('activity').textContent = 'Nothing yet.';
 }
-let people = [], rewards = [], used = new Set(), programme, editing = null;
+let people = [], rewards = [], used = new Set(), programme, business, editing = null;
+function logo(url) { $('pLogo').hidden = !url; if (url) $('pLogo').src = url; }
+function editMode(on) {
+  document.querySelectorAll('.cancel').forEach(x => x.hidden = !on);
+  $('firstReward').hidden = on;
+  prog.reward.required = prog.threshold.required = !on;
+}
+$('editBiz').onclick = () => {
+  const b = business;
+  for (const k of ['name','industry','phone','email','location','website','booking_url','brand_color']) biz[k].value = b[k] ?? '';
+  biz.services.value = (b.services || []).join(', ');
+  biz.socials.value = (b.socials?.links || []).join('\n');
+  biz.channel.value = b.channels?.[0] || 'whatsapp';
+  editMode(true); show('biz', 'Business settings'); preview();
+};
+$('editProg').onclick = () => {
+  prog.kind.value = programme.kind;
+  prog.rate.value = programme.kind === 'spend' ? programme.per_currency : programme.per_visit;
+  prog.terms.value = programme.terms_text || '';
+  editMode(true); show('prog', 'Programme settings'); preview();
+};
+document.querySelectorAll('.cancel').forEach(x => x.onclick = () => route().catch(e => $('msg').textContent = e.message));
 const rw = $('rw');
 const live = r => r.active && (!r.expires_at || new Date(r.expires_at) > new Date());
 const sast = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
@@ -422,7 +453,8 @@ function listPeople() {
   if (!found.length) $('people').textContent = 'No customers found.';
 }
 async function loadStaff(b, p, r) {
-  programme = p;
+  programme = p; business = b; editMode(false);
+  logo(b.logo_url); $('pName').textContent = b.name; $('card').style.setProperty('--brand', b.brand_color);
   rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
   const claims = await fetchAll(() => db.from('reward_redemptions').select('*').eq('business_id', bizId).order('created_at').order('id'));
   used = new Set(claims.map(x => `${x.customer_id} ${x.reward_id} ${x.cycle}`));
@@ -500,6 +532,9 @@ async function showCard() {
   $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
   if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false; }
   qr('cardQr', location.href);
+  logo(c.business.logo);
+  const terms = await db.rpc('get_terms', { p_token: token });
+  $('pTerms').textContent = terms.data ? `Terms: ${terms.data}` : '';
   const words = { pending: 'waiting', approved: 'confirmed', rejected: 'not accepted', reversed: 'reversed' };
   $('history').replaceChildren(...c.visits.map(v => row(`${new Date(v.at).toLocaleDateString('en-ZA')}: ${words[v.status]}`)));
   show('my', `Hi, ${c.name}`);
