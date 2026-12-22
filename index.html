@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your loyalty card</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16201c;--paper:#f4f7f6;--panel:#fff;--line:#c9d4cf;--deep:#12372a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:32px 20px;display:grid;gap:40px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+h1,h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.15;margin:0 0 16px}
+label{display:block;margin:0 0 14px;font-weight:600}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--panel)}
+input[type=color]{height:46px;padding:4px}
+button{padding:12px 20px;border:0;border-radius:6px;background:var(--deep);color:#fff;font:600 16px system-ui;cursor:pointer}
+button.link{background:none;color:var(--deep);padding:12px 0;text-decoration:underline}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+#msg{color:#9b1c1c;min-height:1.5em}
+.card{position:sticky;top:20px;background:var(--panel);border-top:14px solid var(--brand,#12372a);border-radius:14px;padding:24px;box-shadow:0 12px 30px #12372a22}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0}
+.stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--brand,#12372a)}
+.stamps i.on{border-style:solid;background:var(--brand,#12372a)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1 id="title">Sign in</h1>
+
+  <form id="auth">
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+    <button>Sign in</button> <button type="button" class="link" id="signup">Create account</button>
+  </form>
+
+  <form id="biz" hidden>
+    <label>Business name<input name="name" required minlength="2" maxlength="100"></label>
+    <label>Industry<select name="industry">
+      <option value="salon">Salon, barbershop or spa</option><option value="restaurant">Restaurant or café</option>
+      <option value="car_wash">Car wash</option><option value="gym">Gym</option>
+      <option value="retail">Retail</option><option value="other">Healthcare or other</option></select></label>
+    <label>Phone<input name="phone" type="tel" required></label>
+    <label>Email<input name="email" type="email"></label>
+    <label>Location<input name="location" required></label>
+    <label>Services or products, separated by commas<textarea name="services" rows="2"></textarea></label>
+    <label>Website<input name="website" type="url" placeholder="https://"></label>
+    <label>Social media links, one per line<textarea name="socials" rows="2"></textarea></label>
+    <label>Booking or ordering link<input name="booking_url" type="url" placeholder="https://"></label>
+    <label>Logo image link<input name="logo_url" type="url" placeholder="https://"></label>
+    <label>Brand colour<input name="brand_color" type="color" value="#12372a"></label>
+    <label>Message customers by<select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></label>
+    <button>Save business</button>
+  </form>
+
+  <form id="prog" hidden>
+    <label>How customers earn<select name="kind">
+      <option value="stamp">One stamp per visit</option><option value="points">Fixed points per visit</option>
+      <option value="spend">Points for each rand spent</option></select></label>
+    <label id="rateLabel" hidden><span>Points</span><input name="rate" type="number" min="1" step="1" value="10"></label>
+    <label>Reward<input name="reward" required placeholder="Free haircut"></label>
+    <label>Stamps or points needed<input name="threshold" type="number" min="1" required value="10"></label>
+    <label>Programme terms<textarea name="terms" rows="3"></textarea></label>
+    <button>Save programme</button>
+  </form>
+
+  <div id="home" hidden>
+    <p><strong id="cCount"></strong> customers</p>
+    <p><strong id="vCount"></strong> approved visits</p>
+    <p><strong id="rCount"></strong> rewards redeemed</p>
+  </div>
+
+  <p id="msg" role="status"></p>
+  <button class="link" id="out" hidden>Sign out</button>
+</section>
+
+<aside class="card" id="card">
+  <h2 id="pName">Your business</h2>
+  <div class="stamps" id="stamps"></div>
+  <p id="pReward">Your reward appears here</p>
+</aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Paste from Supabase: Project Settings > API. Use the anon (public) key, never service_role.
+const SUPABASE_URL = 'https://ikydljpjhmmbabduzhki.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlreWRsanBqaG1tYmFiZHV6aGtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NDQyNzIsImV4cCI6MjExMzUyMDI3Mn0.8SF2WY0tNzBaP2Fxi0jhF3zMNzsAlLBV3skj9P81tcs';
+
+const $ = id => document.getElementById(id);
+const auth = $('auth'), biz = $('biz'), prog = $('prog');
+let db, bizId;
+
+function show(id, title) {
+  ['auth','biz','prog','home'].forEach(x => $(x).hidden = x !== id);
+  $('title').textContent = title;
+  $('out').hidden = id === 'auth';
+}
+const check = r => { if (r.error) throw r.error; return r; };
+
+async function run(form, fn) {
+  const buttons = form.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  $('msg').textContent = '';
+  try { await fn(); }
+  catch (e) { $('msg').textContent = e.message; }
+  buttons.forEach(b => b.disabled = false);
+}
+
+function preview() {
+  const reward = prog.reward.value, n = +prog.threshold.value || 10, stamp = prog.kind.value === 'stamp';
+  $('card').style.setProperty('--brand', biz.brand_color.value);
+  $('pName').textContent = biz.name.value || 'Your business';
+  $('stamps').replaceChildren(...Array.from({length: stamp ? Math.min(n, 20) : 0}, (_, i) => {
+    const s = document.createElement('i'); if (i < 3) s.className = 'on'; return s;
+  }));
+  $('pReward').textContent = reward ? `${reward} at ${n} ${stamp ? 'stamps' : 'points'}` : 'Your reward appears here';
+  $('rateLabel').hidden = stamp;
+  $('rateLabel').firstChild.textContent = prog.kind.value === 'spend' ? 'Points per rand' : 'Points per visit';
+}
+document.addEventListener('input', preview);
+
+async function route() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return show('auth', 'Sign in');
+  const m = check(await db.from('business_members').select('business_id').eq('user_id', session.user.id).limit(1)).data;
+  if (!m.length) return show('biz', 'Tell us about your business');
+  bizId = m[0].business_id;
+  const b = check(await db.from('businesses').select('*').eq('id', bizId).single()).data;
+  biz.name.value = b.name; biz.brand_color.value = b.brand_color;
+  const p = check(await db.from('loyalty_programmes').select('*').eq('business_id', bizId)).data[0];
+  const r = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold').limit(1)).data[0];
+  if (!p || !r) { preview(); return show('prog', 'Set up your loyalty programme'); }
+  prog.kind.value = p.kind; prog.reward.value = r.title; prog.threshold.value = r.threshold;
+  preview();
+  for (const [el, table] of [['cCount','customers'], ['vCount','visits'], ['rCount','reward_redemptions']]) {
+    let q = db.from(table).select('*', { count: 'exact', head: true }).eq('business_id', bizId);
+    if (table === 'visits') q = q.eq('status', 'approved');
+    $(el).textContent = check(await q).count;
+  }
+  show('home', b.name);
+}
+
+async function signIn(method) {
+  if (!auth.reportValidity()) return;
+  await run(auth, async () => {
+    const { data } = check(await db.auth[method]({ email: auth.email.value, password: auth.password.value }));
+    if (!data.session) $('msg').textContent = 'Check your email to confirm your account, then sign in.';
+    else await route();
+  });
+}
+auth.onsubmit = e => { e.preventDefault(); signIn('signInWithPassword'); };
+$('signup').onclick = () => signIn('signUp');
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
+  const f = Object.fromEntries(new FormData(biz));
+  const { channel, services, socials, name, industry, ...rest } = f;
+  if (!bizId) bizId = check(await db.rpc('create_business', { p_name: name, p_industry: industry })).data;
+  const list = (s, sep) => s.split(sep).map(x => x.trim()).filter(Boolean);
+  check(await db.from('businesses').update({ ...rest, name, industry, channels: [channel],
+    services: list(services, ','), socials: { links: list(socials, '\n') } }).eq('id', bizId));
+  await route();
+}); };
+
+prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
+  const kind = prog.kind.value, rate = +prog.rate.value;
+  check(await db.from('loyalty_programmes').upsert({ business_id: bizId, name: 'Loyalty card', kind,
+    per_visit: kind === 'stamp' ? 1 : kind === 'points' ? rate : 0,
+    per_currency: kind === 'spend' ? rate : 0, terms_text: prog.terms.value }, { onConflict: 'business_id' }));
+  const have = check(await db.from('rewards').select('id').eq('business_id', bizId)).data;
+  if (!have.length) check(await db.from('rewards').insert({ business_id: bizId, title: prog.reward.value,
+    type: 'promo', threshold: +prog.threshold.value, resets_card: true }));
+  await route();
+}); };
+
+preview();
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  $('msg').textContent = 'Add your Supabase URL and anon key near the bottom of index.html.';
+  auth.querySelectorAll('button').forEach(b => b.disabled = true);
+} else {
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  route().catch(e => $('msg').textContent = e.message);
+}
+</script>
+</body>
+</html>
