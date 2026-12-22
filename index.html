@@ -80,7 +80,22 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <div id="pending"></div>
     <h2>Customers</h2>
     <label>Search by name or phone<input id="search" type="search"></label>
+    <label>Show<select id="filter"></select></label>
     <div id="people"></div>
+    <div id="profile" hidden>
+      <h2>Customer profile</h2>
+      <p id="stats"></p>
+      <form id="cust">
+        <label>Name<input name="pname" required minlength="2"></label>
+        <label>Cellphone (+27...)<input name="pphone" required pattern="\+[1-9][0-9]{7,14}"></label>
+        <label>Email<input name="pemail" type="email"></label>
+        <label>Birthday<input name="pbirthday" type="date"></label>
+        <label>Category<input name="pcategory" placeholder="VIP, regular, student"></label>
+        <label class="tick"><input name="pconsent" type="checkbox">Agreed to receive offers and reminders</label>
+        <button>Save customer</button> <button type="button" class="link" id="close">Close profile</button>
+      </form>
+      <h2>History</h2><div id="timeline"></div>
+    </div>
     <h2>Rewards</h2>
     <p id="noReset" hidden>No active reward restarts the card. Tick "Restart the card" on your biggest reward.</p>
     <div id="rewards"></div>
@@ -278,9 +293,58 @@ function row(text, ...buttons) {
   const d = el('div', '', 'row'), box = el('span');
   box.append(...buttons); d.append(el('span', text), box); return d;
 }
+const DAY = 864e5;
+const inactive = c => Date.now() - new Date(c.last_visit || c.created_at) > 30 * DAY;
+const day = d => new Date(d).toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+const cust = $('cust');
+let openId = null;
+function listFilters() {
+  const was = $('filter').value;
+  const cats = [...new Set(people.map(c => c.category).filter(Boolean))].sort();
+  $('filter').replaceChildren(new Option('All customers', ''), new Option(`Inactive for 30 days (${people.filter(inactive).length})`, 'inactive'),
+    ...cats.map(x => new Option(x, 'cat:' + x)));
+  $('filter').value = [...$('filter').options].some(o => o.value === was) ? was : '';
+}
+async function openProfile(id) {
+  const c = people.find(x => x.id === id);
+  if (!c) { openId = null; $('profile').hidden = true; return; }
+  const visits = check(await db.from('visits').select('*').eq('customer_id', id).order('created_at', { ascending: false })).data;
+  const claims = check(await db.from('reward_redemptions').select('*').eq('customer_id', id)).data;
+  openId = id;
+  cust.pname.value = c.full_name; cust.pphone.value = c.phone; cust.pemail.value = c.email || '';
+  cust.pbirthday.value = c.birthday || ''; cust.pcategory.value = c.category || ''; cust.pconsent.checked = c.marketing_consent;
+  const done = visits.filter(v => v.status === 'approved').map(v => +new Date(v.created_at));
+  const gap = done.length > 1 ? (done[0] - done.at(-1)) / (done.length - 1) : null;
+  $('stats').textContent = [`Joined ${day(c.created_at)}`, `${c.total_visits} visits`, `balance ${c.balance}`,
+    `${claims.length} rewards redeemed`, c.last_visit ? `last visit ${day(c.last_visit)}` : 'no confirmed visit yet',
+    gap ? `next visit expected around ${day(done[0] + gap)}` : 'next visit: needs at least 2 visits',
+    ...(inactive(c) ? ['inactive'] : [])].join(' · ');
+  const words = { pending: 'waiting', approved: 'confirmed', rejected: 'rejected', reversed: 'reversed' };
+  const items = [
+    ...visits.map(v => ({ at: v.created_at, text: `Visit ${words[v.status]}${v.amount != null ? `, R${v.amount}` : ''}`,
+      undo: v.status === 'approved' && v.id })),
+    ...claims.map(x => ({ at: x.created_at, text: `Redeemed: ${rewards.find(r => r.id === x.reward_id)?.title ?? 'reward'}` }))
+  ].sort((a, b) => new Date(b.at) - new Date(a.at));
+  $('timeline').replaceChildren(...items.map(i => row(`${day(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
+    if (!confirm('Reverse this visit and remove what it earned?')) return false;
+    await rpc('reverse_visit', { p_visit: i.undo, p_why: 'reversed from profile' });
+  })] : []))));
+  if (!items.length) $('timeline').textContent = 'Nothing yet.';
+  $('profile').hidden = false;
+}
+$('filter').onchange = () => listPeople();
+$('close').onclick = () => { openId = null; $('profile').hidden = true; };
+cust.onsubmit = e => { e.preventDefault(); run(cust, async () => {
+  check(await db.from('customers').update({ full_name: cust.pname.value.trim(), phone: cust.pphone.value.trim(),
+    email: cust.pemail.value || null, birthday: cust.pbirthday.value || null,
+    category: cust.pcategory.value.trim() || null, marketing_consent: cust.pconsent.checked }).eq('id', openId));
+  await route(); $('msg').textContent = 'Customer saved.'; alert('Customer saved.');
+}); };
 function listPeople() {
   const q = $('search').value.toLowerCase();
-  const found = people.filter(c => (c.full_name + c.phone).toLowerCase().includes(q));
+  const f = $('filter').value;
+  const found = people.filter(c => (c.full_name + c.phone).toLowerCase().includes(q)
+    && (!f || (f === 'inactive' ? inactive(c) : 'cat:' + c.category === f)));
   const open = rewards.filter(live);
   $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: balance ${c.balance}`,
     action('Add visit', async () => {
@@ -293,6 +357,7 @@ function listPeople() {
         if (!confirm(`Give ${c.full_name}: ${r.title}?`)) return false;
         await rpc('redeem_reward', { p_customer: c.id, p_reward: r.id });
       })),
+    action('Profile', async () => { await openProfile(c.id); $('profile').scrollIntoView({ behavior: 'smooth' }); return false; }),
     action('Copy card link', async () => { await navigator.clipboard.writeText(`${base}?card=${c.card_token}`); return false; })
   )));
   if (!found.length) $('people').textContent = 'No customers found.';
@@ -327,7 +392,9 @@ async function loadStaff(b, p, r) {
     action('Reject', async () => { await rpc('reverse_visit', { p_visit: v.id, p_why: 'rejected by staff' }); }))));
   if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
   people = check(await db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').limit(500)).data;
+  listFilters();
   listPeople();
+  if (openId) await openProfile(openId);
 }
 $('search').oninput = listPeople;
 $('refresh').onclick = () => route().catch(e => $('msg').textContent = e.message);
