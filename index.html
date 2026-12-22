@@ -24,6 +24,10 @@ button:disabled{opacity:.6}
 .stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--brand,#12372a)}
 .stamps i.on{border-style:solid;background:var(--brand,#12372a)}
 [hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.row button{padding:8px 12px;font-size:14px}
+.qr{background:#fff;padding:12px;width:max-content}
+label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
 </style>
 </head>
 <body>
@@ -71,6 +75,33 @@ button:disabled{opacity:.6}
     <p><strong id="cCount"></strong> customers</p>
     <p><strong id="vCount"></strong> approved visits</p>
     <p><strong id="rCount"></strong> rewards redeemed</p>
+    <h2>Waiting for approval</h2>
+    <button class="link" type="button" id="refresh">Refresh list</button>
+    <div id="pending"></div>
+    <h2>Customers</h2>
+    <label>Search by name or phone<input id="search" type="search"></label>
+    <div id="people"></div>
+    <h2>Your check-in QR code</h2>
+    <p>Print this and put it at your counter.</p>
+    <div class="qr" id="bizQr"></div>
+    <p><a id="bizLink" target="_blank">Open the check-in page</a></p>
+  </div>
+
+  <form id="join" hidden>
+    <div id="newOnly">
+      <label>Your name<input name="full" minlength="2" autocomplete="name"></label>
+      <label>Cellphone number<input name="phone" type="tel" autocomplete="tel" placeholder="082 123 4567"></label>
+      <label class="tick"><input name="consent" type="checkbox">Send me offers and reminders</label>
+    </div>
+    <button>Check in</button>
+  </form>
+
+  <div id="my" hidden>
+    <p id="status"></p>
+    <p>Save this page to get back to your card.</p>
+    <div class="qr" id="cardQr"></div>
+    <p><a id="book" target="_blank" rel="noopener" hidden>Book or order</a></p>
+    <h2>Your visits</h2><div id="history"></div>
   </div>
 
   <p id="msg" role="status"></p>
@@ -85,6 +116,7 @@ button:disabled{opacity:.6}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // Paste from Supabase: Project Settings > API. Use the anon (public) key, never service_role.
 const SUPABASE_URL = 'https://ikydljpjhmmbabduzhki.supabase.co';
@@ -95,9 +127,9 @@ const auth = $('auth'), biz = $('biz'), prog = $('prog');
 let db, bizId;
 
 function show(id, title) {
-  ['auth','biz','prog','home'].forEach(x => $(x).hidden = x !== id);
+  ['auth','biz','prog','home','join','my'].forEach(x => $(x).hidden = x !== id);
   $('title').textContent = title;
-  $('out').hidden = id === 'auth';
+  $('out').hidden = id === 'auth' || isCustomer;
 }
 const check = r => { if (r.error) throw r.error; return r; };
 
@@ -111,6 +143,7 @@ async function run(form, fn) {
 }
 
 function preview() {
+  if (isCustomer) return;
   const reward = prog.reward.value, n = +prog.threshold.value || 10, stamp = prog.kind.value === 'stamp';
   $('card').style.setProperty('--brand', biz.brand_color.value);
   $('pName').textContent = biz.name.value || 'Your business';
@@ -141,6 +174,7 @@ async function route() {
     if (table === 'visits') q = q.eq('status', 'approved');
     $(el).textContent = check(await q).count;
   }
+  await loadStaff(b, p, r);
   show('home', b.name);
 }
 
@@ -177,13 +211,134 @@ prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
   await route();
 }); };
 
+const params = new URLSearchParams(location.search);
+const code = params.get('checkin'), token = params.get('card');
+const isCustomer = !!(code || token);
+const base = location.origin + location.pathname;
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls || '' });
+const rpc = async (name, args) => check(await db.rpc(name, args)).data;
+function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
+
+// Staff side
+let people = [], reward, programme;
+function action(label, fn) {
+  const btn = el('button', label); btn.type = 'button';
+  btn.onclick = async () => {
+    btn.disabled = true; $('msg').textContent = '';
+    try { if (await fn() !== false) await route(); }
+    catch (e) { $('msg').textContent = e.message; alert(e.message); }
+    btn.disabled = false;
+  };
+  return btn;
+}
+function askAmount() {
+  if (programme.kind !== 'spend') return null;
+  const n = parseFloat(prompt('Amount spent in rand'));
+  return n >= 0 ? n : false;
+}
+function row(text, ...buttons) {
+  const d = el('div', '', 'row'), box = el('span');
+  box.append(...buttons); d.append(el('span', text), box); return d;
+}
+function listPeople() {
+  const q = $('search').value.toLowerCase();
+  const found = people.filter(c => (c.full_name + c.phone).toLowerCase().includes(q));
+  $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: ${c.balance} of ${reward.threshold}`,
+    action('Add visit', async () => {
+      const amount = askAmount();
+      if (amount === false || !confirm(`Add a visit for ${c.full_name}?`)) return false;
+      await rpc('record_visit', { p_customer: c.id, p_amount: amount });
+    }),
+    ...(c.balance >= reward.threshold ? [action('Redeem reward', async () => {
+      if (!confirm(`Give ${c.full_name}: ${reward.title}?`)) return false;
+      await rpc('redeem_reward', { p_customer: c.id, p_reward: reward.id });
+    })] : []),
+    action('Copy card link', async () => { await navigator.clipboard.writeText(`${base}?card=${c.card_token}`); return false; })
+  )));
+  if (!found.length) $('people').textContent = 'No customers found.';
+}
+async function loadStaff(b, p, r) {
+  programme = p; reward = r;
+  $('stamps').querySelectorAll('i').forEach(i => i.className = '');
+  const link = `${base}?checkin=${b.checkin_code}`;
+  qr('bizQr', link); $('bizLink').href = link;
+  const waiting = check(await db.from('visits').select('id, created_at, customers(full_name, phone)')
+    .eq('business_id', bizId).eq('status', 'pending').order('created_at')).data;
+  $('pending').replaceChildren(...waiting.map(v => row(
+    `${v.customers.full_name}, ${new Date(v.created_at).toLocaleString('en-ZA')}`,
+    action('Approve', async () => {
+      const amount = askAmount();
+      if (amount === false) return false;
+      await rpc('approve_visit', { p_visit: v.id, p_amount: amount });
+    }),
+    action('Reject', async () => { await rpc('reverse_visit', { p_visit: v.id, p_why: 'rejected by staff' }); }))));
+  if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
+  people = check(await db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').limit(500)).data;
+  listPeople();
+}
+$('search').oninput = listPeople;
+$('refresh').onclick = () => route().catch(e => $('msg').textContent = e.message);
+
+// Customer side
+const join = $('join');
+function saved() { try { return JSON.parse(localStorage.getItem('cards')) || []; } catch { return []; } }
+function remember(t) { try { localStorage.setItem('cards', JSON.stringify([...new Set([t, ...saved()])])); } catch {} }
+async function checkInSaved() {
+  for (const t of saved()) {
+    const r = await db.rpc('check_in', { p_code: code, p_token: t });
+    if (!r.error) return location.assign(`${base}?card=${t}`);
+    if (!r.error.message.includes('not valid')) throw r.error;
+  }
+  $('newOnly').hidden = false;
+  join.full.required = join.phone.required = true;
+  join.querySelector('button').textContent = 'Join and check in';
+}
+join.onsubmit = e => { e.preventDefault(); run(join, async () => {
+  if ($('newOnly').hidden) return checkInSaved();
+  const phone = join.phone.value.replace(/[\s()-]/g, '').replace(/^0/, '+27');
+  const r = await db.rpc('register_customer', { p_code: code, p_name: join.full.value, p_phone: phone, p_consent: join.consent.checked });
+  if (r.error) throw new Error(r.error.code === '23505'
+    ? 'This number already has a card. Ask staff for your card link, open it, then scan again.'
+    : r.error.code === '23514' ? 'Check your name and cellphone number.' : r.error.message);
+  remember(r.data);
+  await rpc('check_in', { p_code: code, p_token: r.data });
+  location.assign(`${base}?card=${r.data}`);
+}); };
+
+async function showCard() {
+  const c = await rpc('get_card', { p_token: token });
+  if (!c) throw new Error('This card link is not valid.');
+  remember(token);
+  const next = c.rewards.find(r => r.threshold > c.balance) || c.rewards.at(-1);
+  $('card').style.cssText = `--brand:${c.business.color};order:-1;position:static`;
+  $('pName').textContent = c.business.name;
+  const n = next && next.threshold <= 20 ? next.threshold : 0;
+  $('stamps').replaceChildren(...Array.from({ length: n }, (_, i) => el('i', '', i < c.balance ? 'on' : '')));
+  $('pReward').textContent = next
+    ? `${c.balance} of ${next.threshold} towards ${next.title}.${next.unlocked ? ' Unlocked! Show this to staff.' : ''}`
+    : `Your balance: ${c.balance}`;
+  $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
+  if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false; }
+  qr('cardQr', location.href);
+  const words = { pending: 'waiting', approved: 'confirmed', rejected: 'not accepted', reversed: 'reversed' };
+  $('history').replaceChildren(...c.visits.map(v => row(`${new Date(v.at).toLocaleDateString('en-ZA')}: ${words[v.status]}`)));
+  show('my', `Hi, ${c.name}`);
+}
+
 preview();
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   $('msg').textContent = 'Add your Supabase URL and anon key near the bottom of index.html.';
   auth.querySelectorAll('button').forEach(b => b.disabled = true);
 } else {
   db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  route().catch(e => $('msg').textContent = e.message);
+  const fail = e => $('msg').textContent = e.message;
+  if (token) showCard().catch(fail);
+  else if (code) {
+    $('card').hidden = true;
+    $('newOnly').hidden = true;
+    show('join', 'Check in');
+    if (!saved().length) checkInSaved().catch(fail);
+  } else route().catch(fail);
 }
 </script>
 </body>
