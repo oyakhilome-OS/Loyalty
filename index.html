@@ -75,6 +75,11 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <div id="firstReward"><label>Reward<input name="reward" required placeholder="Free haircut"></label>
     <label>Stamps or points needed<input name="threshold" type="number" min="1" required value="10"></label></div>
     <label>Programme terms<textarea name="terms" rows="3"></textarea></label>
+    <div id="refSettings" hidden>
+      <label class="tick"><input name="refOn" type="checkbox">Referral programme on</label>
+      <label>Bonus for the customer who refers<input name="refMine" type="number" min="0" max="1000" step="1"></label>
+      <label>Bonus for the new friend<input name="refFriend" type="number" min="0" max="1000" step="1"></label>
+    </div>
     <button>Save programme</button> <button type="button" class="link cancel" hidden>Cancel</button>
   </form>
 
@@ -145,6 +150,11 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <p>Save this page to get back to your card.</p>
     <div class="qr" id="cardQr"></div>
     <p><a id="book" target="_blank" rel="noopener" hidden>Book or order</a></p>
+    <div id="share" hidden>
+      <h2>Invite a friend</h2>
+      <p id="shareText"></p>
+      <p><a id="wa" target="_blank" rel="noopener">Share on WhatsApp</a> &nbsp; <button type="button" class="link" id="copyRef">Copy link</button></p>
+    </div>
     <h2 id="yourVisits">Your visits</h2><div id="history"></div>
   </div>
 
@@ -259,11 +269,13 @@ prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
   const have = check(await db.from('rewards').select('id').eq('business_id', bizId)).data;
   if (!have.length) check(await db.from('rewards').insert({ business_id: bizId, title: prog.reward.value,
     type: 'promo', threshold: +prog.threshold.value, resets_card: true }));
+  if (programme) check(await db.from('businesses').update({ referral_on: prog.refOn.checked,
+    referrer_bonus: +prog.refMine.value, friend_bonus: +prog.refFriend.value }).eq('id', bizId));
   await route();
 }); };
 
 const params = new URLSearchParams(location.search);
-const code = params.get('checkin'), token = params.get('card');
+const ref = params.get('ref'), code = params.get('checkin'), token = params.get('card');
 const isCustomer = !!(code || token);
 const base = location.origin + location.pathname;
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls || '' });
@@ -324,6 +336,8 @@ function dashboard(visits, claims) {
     ['Returning customers', pct(Object.values(counts).filter(n => n > 1).length, Object.keys(counts).length), 'of visitors came back'],
     ['Retention', pct([...before].filter(x => recent.has(x)).length, before.size), 'of visitors 30 to 60 days ago returned in the last 30'],
     ['Rewards redeemed', claims.length, 'all time'],
+    ['Referrals', referrals.length, 'friends who joined by link'],
+    ['Referral conversion', pct(referrals.filter(r => r.status === 'rewarded').length, referrals.length), 'of them made a confirmed visit'],
     ['Repeat revenue', paid.length ? `R${paid.reduce((t, v) => t + Number(v.amount), 0).toLocaleString('en-ZA')}` : 'n/a', 'recorded spend after a first visit']
   ].map(([name, value, note]) => {
     const d = el('div'); d.append(el('span', t(name)), el('b', value), el('small', t(note))); return d;
@@ -349,15 +363,17 @@ function dashboard(visits, claims) {
   const feed = [
     ...people.map(c => [c.created_at, `${c.full_name} joined`]),
     ...visits.map(v => [v.created_at, `${names[v.customer_id]}: ${t(words[v.status])}`]),
+    ...referrals.map(r => [r.created_at, `${names[r.friend_id]} joined through ${names[r.referrer_id]}`]),
     ...claims.map(x => [x.created_at, `${names[x.customer_id]} redeemed ${rewards.find(r => r.id === x.reward_id)?.title ?? 'a reward'}`])
   ].sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 10);
   $('activity').replaceChildren(...feed.map(([at, text]) => row(`${day(at)}: ${text}`)));
   if (!feed.length) $('activity').textContent = 'Nothing yet.';
 }
-let people = [], rewards = [], used = new Set(), programme, business, editing = null;
+let people = [], rewards = [], used = new Set(), programme, business, editing = null, referrals = [];
 function logo(url) { $('pLogo').hidden = !url; if (url) $('pLogo').src = url; }
 function editMode(on) {
   document.querySelectorAll('.cancel').forEach(x => x.hidden = !on);
+  $('refSettings').hidden = !on;
   $('firstReward').hidden = $('staffHint').hidden = on;
   prog.reward.required = prog.threshold.required = !on;
 }
@@ -373,6 +389,7 @@ $('editProg').onclick = () => {
   prog.kind.value = programme.kind;
   prog.rate.value = programme.kind === 'spend' ? programme.per_currency : programme.per_visit;
   prog.terms.value = programme.terms_text || '';
+  prog.refOn.checked = business.referral_on; prog.refMine.value = business.referrer_bonus; prog.refFriend.value = business.friend_bonus;
   editMode(true); show('prog', 'Programme settings'); preview();
 };
 document.querySelectorAll('.cancel').forEach(x => x.onclick = () => route().catch(e => $('msg').textContent = e.message));
@@ -448,6 +465,10 @@ async function openProfile(id) {
   const items = [
     ...visits.map(v => ({ at: v.created_at, text: `${t('Visit')} ${words[v.status]}${v.amount != null ? `, R${v.amount}` : ''}`,
       undo: v.status === 'approved' && v.id })),
+    ...referrals.filter(r => r.referrer_id === id || r.friend_id === id).map(r => {
+      const other = people.find(p => p.id === (r.friend_id === id ? r.referrer_id : r.friend_id))?.full_name;
+      return { at: r.created_at, text: `${r.friend_id === id ? 'Referred by' : 'Referred'} ${other} (${r.status === 'rewarded' ? 'rewarded' : 'waiting for first visit'})` };
+    }),
     ...claims.map(x => ({ at: x.created_at, text: `Redeemed: ${rewards.find(r => r.id === x.reward_id)?.title ?? 'reward'}` }))
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
   $('timeline').replaceChildren(...items.map(i => row(`${day(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
@@ -520,6 +541,7 @@ async function loadStaff(b, p, r) {
     }),
     action('Reject', async () => { await rpc('reverse_visit', { p_visit: v.id, p_why: 'rejected by staff' }); }))));
   if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
+  referrals = await fetchAll(() => db.from('referrals').select('*').eq('business_id', bizId).order('created_at').order('id'));
   people = await fetchAll(() => db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').order('id'));
   dashboard(await fetchAll(() => db.from('visits').select('id, customer_id, status, amount, created_at')
     .eq('business_id', bizId).order('created_at').order('id')), claims);
@@ -547,12 +569,13 @@ async function checkInSaved() {
 join.onsubmit = e => { e.preventDefault(); run(join, async () => {
   if ($('newOnly').hidden) return checkInSaved();
   const phone = join.phone.value.replace(/[\s()-]/g, '').replace(/^0/, '+27');
-  const r = await db.rpc('register_customer', { p_code: code, p_name: join.full.value, p_phone: phone, p_consent: join.consent.checked });
+  const args = { p_code: code, p_name: join.full.value, p_phone: phone, p_consent: join.consent.checked };
+  const r = await (ref ? db.rpc('register_referred', { ...args, p_ref: ref }) : db.rpc('register_customer', args));
   if (r.error) throw new Error(r.error.code === '23505'
     ? 'This number already has a card. Ask staff for your card link, open it, then scan again.'
     : r.error.code === '23514' ? 'Check your name and cellphone number.' : r.error.message);
   remember(r.data);
-  await rpc('check_in', { p_code: code, p_token: r.data });
+  if (!ref) await rpc('check_in', { p_code: code, p_token: r.data });
   location.assign(`${base}?card=${r.data}`);
 }); };
 
@@ -570,6 +593,14 @@ async function showCard() {
   $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
   if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false; }
   qr('cardQr', location.href);
+  const f = (await db.rpc('get_referral', { p_token: token })).data;
+  if (f?.on) {
+    const link = `${base}?checkin=${f.code}&ref=${f.ref}`;
+    $('share').hidden = false;
+    $('shareText').textContent = `After your friend's first confirmed visit, you get ${f.mine} and they get ${f.friend}. Friends rewarded so far: ${f.count}.`;
+    $('wa').href = `https://wa.me/?text=${encodeURIComponent(`Join me at ${c.business.name}: ${link}`)}`;
+    $('copyRef').onclick = async () => { await navigator.clipboard.writeText(link); $('copyRef').textContent = 'Copied'; };
+  }
   logo(c.business.logo);
   const terms = await db.rpc('get_terms', { p_token: token });
   $('pTerms').textContent = terms.data ? `Terms: ${terms.data}` : '';
@@ -592,7 +623,12 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     $('card').hidden = true;
     $('newOnly').hidden = true;
     show('join', 'Check in');
-    if (!saved().length) checkInSaved().catch(fail);
+    if (ref) {
+      $('newOnly').hidden = false;
+      join.full.required = join.phone.required = true;
+      join.querySelector('button').textContent = 'Join';
+      $('title').textContent = 'You have been invited';
+    } else if (!saved().length) checkInSaved().catch(fail);
   } else route().catch(fail);
 }
 </script>
