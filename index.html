@@ -4,39 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up your loyalty card</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#16201c;--paper:#f4f7f6;--panel:#fff;--line:#c9d4cf;--deep:#12372a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:32px 20px;display:grid;gap:40px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
-h1,h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.15;margin:0 0 16px}
-label{display:block;margin:0 0 14px;font-weight:600}
-input,select,textarea{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--panel)}
-input[type=color]{height:46px;padding:4px}
-button{padding:12px 20px;border:0;border-radius:6px;background:var(--deep);color:#fff;font:600 16px system-ui;cursor:pointer}
-button.link{background:none;color:var(--deep);padding:12px 0;text-decoration:underline}
-button:disabled{opacity:.6}
-:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
-#msg{color:#9b1c1c;min-height:1.5em}
-.card{position:sticky;top:20px;background:var(--panel);border-top:14px solid var(--brand,#12372a);border-radius:14px;padding:24px;box-shadow:0 12px 30px #12372a22}
-.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0}
-.stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--brand,#12372a)}
-.stamps i.on{border-style:solid;background:var(--brand,#12372a)}
-[hidden]{display:none!important}
-.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:24px}
-.metrics div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
-.metrics b{display:block;font-size:26px}.metrics small{display:block;color:#56665f}
-.bars{display:flex;gap:6px;align-items:flex-end;height:110px;margin-bottom:24px}
-.bars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px}
-.bars i{width:100%;background:var(--deep);border-radius:3px 3px 0 0}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
-.row button{padding:8px 12px;font-size:14px}
-.qr{background:#fff;padding:12px;width:max-content}
-label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
+:root{--ink:#132019;--muted:#5d6d65;--paper:#f2f5f3;--panel:#fff;--line:#e0e7e3;--deep:#0f3b2e;--accent:#f0ad24;--r:14px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 'Instrument Sans',system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:32px 20px;display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+h1,h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.15;letter-spacing:-.015em;margin:0 0 14px}
+h1{font-size:30px}h2{font-size:19px;margin-top:6px}
+label{display:block;margin:0 0 14px;font-weight:600;font-size:14px}
+input,select,textarea{display:block;width:100%;margin-top:5px;padding:11px 12px;border:1px solid #cbd6d0;border-radius:10px;font:inherit;background:var(--panel);color:inherit}
+input[type=color]{height:46px;padding:4px}label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
+button{padding:11px 18px;border:0;border-radius:10px;background:var(--deep);color:#fff;font:600 14px inherit;font-family:inherit;cursor:pointer}
+button:disabled{opacity:.55}button.link{background:none;color:var(--deep);padding:10px 4px;text-decoration:underline}
+a{color:var(--deep);font-weight:600}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{color:#a12020;min-height:1.5em}
+#auth,#biz,#prog,#join,#rw,#cust,#invite,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:8px}
+.row button{padding:7px 11px;font-size:13px;margin:2px;background:#e7efeb;color:var(--deep)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.metrics div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.metrics span{color:var(--muted);font-weight:600;font-size:13px}
+.metrics b{display:block;font:800 32px 'Bricolage Grotesque',sans-serif}.metrics small{display:block;color:var(--muted);line-height:1.35}
+#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.bars{display:flex;gap:8px;align-items:flex-end;height:120px}
+.bars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--muted)}
+.bars i{width:100%;background:var(--deep);border-radius:5px 5px 0 0;min-height:2px}
+.qr{background:#fff;padding:14px;border-radius:12px;width:max-content;border:1px solid var(--line)}
+.card{position:sticky;top:20px;background:var(--panel);border-radius:22px;padding:0 24px 24px;overflow:hidden;box-shadow:0 24px 48px -20px #0f3b2e55}
+.card::before{content:"";display:block;height:84px;margin:0 -24px 20px;background:var(--brand,var(--deep))}
+#pLogo{border-radius:12px;margin:-52px 0 12px;position:relative;box-shadow:0 0 0 4px #fff}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+.stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--brand,var(--deep));display:grid;place-items:center;font-style:normal}
+.stamps i.on{border-style:solid;background:var(--brand,var(--deep))}.stamps i.on::after{content:"✓";color:#fff;font-weight:700}
+nav{display:none}
+body.app main{max-width:1240px;margin-left:220px;grid-template-columns:minmax(0,1fr)}
+body.app nav{display:flex;flex-direction:column;gap:4px;position:fixed;inset:0 auto 0 0;width:220px;padding:24px 14px;background:#0c2a21;z-index:5}
+nav button{background:none;text-align:left;color:#bcd0c7}nav button[aria-current]{background:#ffffff1a;color:#fff;box-shadow:inset 3px 0 var(--accent)}
+#badge{background:var(--accent);color:#1d1400;border-radius:99px;padding:0 7px;margin-left:6px}#badge:empty{display:none}
+body.app .card,body.app #out{display:none}
+body.app[data-tab=rewards] .card{display:block;position:static;max-width:420px}
+body.app[data-tab=more] #out{display:inline-block}
+body.app section[data-tab]{display:none}
+body.app[data-tab=overview] section[data-tab=overview],body.app[data-tab=checkin] section[data-tab=checkin],body.app[data-tab=customers] section[data-tab=customers],body.app[data-tab=messages] section[data-tab=messages],body.app[data-tab=rewards] section[data-tab=rewards],body.app[data-tab=more] section[data-tab=more]{display:block}
+dialog{border:0;border-radius:var(--r);padding:22px;width:min(360px,92vw);box-shadow:0 30px 60px #0005}dialog::backdrop{background:#0c2a2188}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;z-index:9}
+@media(max-width:760px){
+body.app main{margin-left:0;padding:20px 14px 96px}
+body.app nav{flex-direction:row;inset:auto 0 0 0;width:auto;padding:8px 4px calc(8px + env(safe-area-inset-bottom));overflow-x:auto}
+nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:nowrap}nav button[aria-current]{box-shadow:inset 0 -3px var(--accent)}}
 </style>
 </head>
 <body>
+<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="more">More</button></nav>
 <main>
 <section>
   <h1 id="title">Sign in</h1>
@@ -84,21 +104,22 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
   </form>
 
   <div id="home" hidden>
-    <p><button type="button" class="link" id="editBiz">Edit business</button> &nbsp; <button type="button" class="link" id="editProg">Edit programme</button></p>
+    <section data-tab="overview">
     <div class="metrics" id="metrics"></div>
-    <h2>Waiting for approval</h2>
-    <button class="link" type="button" id="refresh">Refresh list</button>
-    <div id="pending"></div>
     <div id="charts"></div>
     <h2>Recent activity</h2>
     <div id="activity"></div>
-    <h2>Follow-ups</h2>
-    <label>Who to message<select id="segment"></select></label>
-    <label>Message<textarea id="template" rows="4"></textarea></label>
-    <p><small>You can use {name}, {business}, {reward}, {link} (their card) and {invite} (their referral link).</small></p>
-    <button type="button" id="saveTemplate">Save message</button>
-    <p id="skipped"></p>
-    <div id="audience"></div>
+    </section>
+    <section data-tab="checkin">
+    <h2>Waiting for approval</h2>
+    <button class="link" type="button" id="refresh">Refresh list</button>
+    <div id="pending"></div>
+    <h2>Your check-in QR code</h2>
+    <p>Print this and put it at your counter.</p>
+    <div class="qr" id="bizQr"></div>
+    <p><a id="bizLink" target="_blank">Open the check-in page</a></p>
+</section>
+    <section data-tab="customers">
     <h2>Customers</h2>
     <label>Search by name or phone<input id="search" type="search"></label>
     <label>Show<select id="filter"></select></label>
@@ -117,6 +138,17 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
       </form>
       <h2>History</h2><div id="timeline"></div>
     </div>
+    </section>
+    <section data-tab="messages">
+    <h2>Follow-ups</h2>
+    <label>Who to message<select id="segment"></select></label>
+    <label>Message<textarea id="template" rows="4"></textarea></label>
+    <p><small>You can use {name}, {business}, {reward}, {link} (their card) and {invite} (their referral link).</small></p>
+    <button type="button" id="saveTemplate">Save message</button>
+    <p id="skipped"></p>
+    <div id="audience"></div>
+    </section>
+    <section data-tab="rewards">
     <h2>Rewards</h2>
     <p id="noReset" hidden>No active reward restarts the card. Tick "Restart the card" on your biggest reward.</p>
     <div id="rewards"></div>
@@ -131,16 +163,16 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
       <label class="tick"><input name="rresets" type="checkbox">Restart the card when redeemed (deducts what was needed)</label>
       <button>Save reward</button> <button type="button" class="link" id="rwClear">Clear</button>
     </form>
+    </section>
+    <section data-tab="more">
+    <p><button type="button" class="link" id="editBiz">Edit business</button> &nbsp; <button type="button" class="link" id="editProg">Edit programme</button></p>
     <div id="team">
       <h2>Staff</h2>
       <p>Invite staff by email. They then create an account with that address.</p>
       <div id="staff"></div>
       <form id="invite"><label>Staff email<input name="staffEmail" type="email" required></label><button>Invite</button></form>
     </div>
-    <h2>Your check-in QR code</h2>
-    <p>Print this and put it at your counter.</p>
-    <div class="qr" id="bizQr"></div>
-    <p><a id="bizLink" target="_blank">Open the check-in page</a></p>
+    </section>
   </div>
 
   <form id="join" hidden>
@@ -178,6 +210,9 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
   <p id="pTerms" style="white-space:pre-line;font-size:13px"></p>
 </aside>
 </main>
+<dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput" type="number" min="0" step="any" aria-label="Amount">
+<p><button value="ok">Confirm</button> <button value="" class="link" formnovalidate>Cancel</button></p></form></dialog>
+<div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -191,6 +226,7 @@ const auth = $('auth'), biz = $('biz'), prog = $('prog');
 let db, bizId;
 
 function show(id, title) {
+  document.body.classList.toggle('app', id === 'home');
   ['auth','biz','prog','home','join','my'].forEach(x => $(x).hidden = x !== id);
   $('title').textContent = title;
   $('out').hidden = id === 'auth' || isCustomer;
@@ -236,6 +272,7 @@ async function route() {
   prog.kind.value = p.kind; prog.reward.value = r.title; prog.threshold.value = r.threshold;
   preview();
   await loadStaff(b, p);
+  document.title = b.name;
   show('home', b.name);
 }
 
@@ -269,7 +306,7 @@ biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
 
 prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
   const kind = prog.kind.value, rate = kind === 'points' ? Math.round(+prog.rate.value) : +prog.rate.value;
-  if (programme && kind !== programme.kind && !confirm('Existing balances will not be converted. Change how customers earn?')) return;
+  if (programme && kind !== programme.kind && !await ask('Existing balances will not be converted. Change how customers earn?')) return;
   check(await db.from('loyalty_programmes').upsert({ business_id: bizId, name: 'Loyalty card', kind,
     per_visit: kind === 'stamp' ? 1 : kind === 'points' ? rate : 0,
     per_currency: kind === 'spend' ? rate : 0, terms_text: prog.terms.value }, { onConflict: 'business_id' }));
@@ -289,6 +326,26 @@ const el = (tag, text, cls) => Object.assign(document.createElement(tag), { text
 const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
 
+// Navigation and pop-ups
+function go(tab) {
+  document.body.dataset.tab = tab;
+  document.querySelectorAll('[data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === tab));
+  scrollTo(0, 0);
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+go('overview');
+function ask(text, number) {
+  const d = $('dlg'), input = $('dlgInput');
+  $('dlgText').textContent = text; input.hidden = !number; input.required = !!number; input.value = ''; d.returnValue = '';
+  d.showModal();
+  return new Promise(done => d.onclose = () => done(d.returnValue === 'ok' ? (number ? +input.value : true) : false));
+}
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500);
+}
+
 // Industry wording
 const WORDS = { salon: 'visit', restaurant: 'order', car_wash: 'wash', gym: 'check-in', retail: 'purchase', other: 'visit' };
 let word = 'visit', isOwner = false;
@@ -306,7 +363,7 @@ async function loadTeam() {
   if (!isOwner) return;
   const list = check(await db.from('staff_invites').select('email').eq('business_id', bizId).order('email')).data;
   $('staff').replaceChildren(...list.map(x => row(x.email, action('Remove', async () => {
-    if (!confirm(`Remove ${x.email}?`)) return false;
+    if (!await ask(`Remove ${x.email}?`)) return false;
     await rpc('remove_staff', { p_business: bizId, p_email: x.email });
   }))));
 }
@@ -387,7 +444,7 @@ $('saveTemplate').onclick = async () => {
   const templates = { ...business.templates, [$('segment').value]: $('template').value };
   const { error } = await db.from('businesses').update({ templates }).eq('id', bizId);
   if (!error) business.templates = templates;
-  alert(error ? error.message : 'Message saved.');
+  toast(error ? error.message : 'Message saved.');
 };
 
 // Staff side
@@ -426,7 +483,7 @@ function dashboard(visits, claims) {
   }));
 
   $('charts').replaceChildren(...[['New customers', people], ['Visits', done], ['Repeat visits', repeats], ['Rewards redeemed', claims]]
-    .flatMap(([name, rows]) => {
+    .map(([name, rows]) => {
       const weeks = Array.from({ length: 8 }, (_, i) => rows.filter(x => Math.floor(age(x.created_at) / 7) === 7 - i).length);
       const max = Math.max(1, ...weeks), bars = el('div', '', 'bars');
       bars.setAttribute('role', 'img');
@@ -437,7 +494,7 @@ function dashboard(visits, claims) {
         col.append(el('small', n), bar, el('small', i === 7 ? 'now' : `-${7 - i}w`));
         return col;
       }));
-      return [el('h2', `${t(name)} per week`), bars];
+      const panel = el('div', '', 'panel'); panel.append(el('h2', `${t(name)} per week`), bars); return panel;
     }));
 
   const names = Object.fromEntries(people.map(c => [c.id, c.full_name]));
@@ -503,15 +560,14 @@ function action(label, fn) {
   btn.onclick = async () => {
     btn.disabled = true; $('msg').textContent = '';
     try { if (await fn() !== false) await route(); }
-    catch (e) { $('msg').textContent = e.message; alert(e.message); }
+    catch (e) { $('msg').textContent = e.message; toast(e.message); }
     btn.disabled = false;
   };
   return btn;
 }
-function askAmount() {
+async function askAmount() {
   if (programme.kind !== 'spend') return null;
-  const n = parseFloat(prompt('Amount spent in rand'));
-  return n >= 0 ? n : false;
+  return ask('Amount spent in rand', true);
 }
 function row(text, ...buttons) {
   const d = el('div', '', 'row'), box = el('span');
@@ -554,7 +610,7 @@ async function openProfile(id) {
     ...claims.map(x => ({ at: x.created_at, text: `Redeemed: ${rewards.find(r => r.id === x.reward_id)?.title ?? 'reward'}` }))
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
   $('timeline').replaceChildren(...items.map(i => row(`${day(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
-    if (!confirm(t('Reverse this visit and remove what it earned?'))) return false;
+    if (!await ask(t('Reverse this visit and remove what it earned?'))) return false;
     await rpc('reverse_visit', { p_visit: i.undo, p_why: 'reversed from profile' });
   })] : []))));
   if (!items.length) $('timeline').textContent = 'Nothing yet.';
@@ -566,7 +622,7 @@ cust.onsubmit = e => { e.preventDefault(); run(cust, async () => {
   check(await db.from('customers').update({ full_name: cust.pname.value.trim(), phone: cust.pphone.value.trim(),
     email: cust.pemail.value || null, birthday: cust.pbirthday.value || null,
     category: cust.pcategory.value.trim() || null, marketing_consent: cust.pconsent.checked }).eq('id', openId));
-  await route(); $('msg').textContent = 'Customer saved.'; alert('Customer saved.');
+  await route(); $('msg').textContent = 'Customer saved.'; toast('Customer saved.');
 }); };
 function listPeople() {
   const q = $('search').value.toLowerCase();
@@ -576,13 +632,13 @@ function listPeople() {
   const open = rewards.filter(live);
   $('people').replaceChildren(...found.map(c => row(`${c.full_name}, ${c.phone}: balance ${c.balance}`,
     action(t('Add visit'), async () => {
-      const amount = askAmount();
-      if (amount === false || !confirm(`Record ${word} for ${c.full_name}?`)) return false;
+      const amount = await askAmount();
+      if (amount === false || !await ask(`Record ${word} for ${c.full_name}?`)) return false;
       await rpc('record_visit', { p_customer: c.id, p_amount: amount });
     }),
     ...open.filter(r => c.balance >= r.threshold && !used.has(`${c.id} ${r.id} ${c.cycle}`))
       .map(r => action(`Redeem: ${r.title}`, async () => {
-        if (!confirm(`Give ${c.full_name}: ${r.title}?`)) return false;
+        if (!await ask(`Give ${c.full_name}: ${r.title}?`)) return false;
         await rpc('redeem_reward', { p_customer: c.id, p_reward: r.id });
       })),
     action('Profile', async () => { await openProfile(c.id); $('profile').scrollIntoView({ behavior: 'smooth' }); return false; }),
@@ -617,11 +673,12 @@ async function loadStaff(b, p, r) {
   $('pending').replaceChildren(...waiting.map(v => row(
     `${v.customers.full_name}, ${new Date(v.created_at).toLocaleString('en-ZA')}`,
     action('Approve', async () => {
-      const amount = askAmount();
+      const amount = await askAmount();
       if (amount === false) return false;
       await rpc('approve_visit', { p_visit: v.id, p_amount: amount });
     }),
     action('Reject', async () => { await rpc('reverse_visit', { p_visit: v.id, p_why: 'rejected by staff' }); }))));
+  $('badge').textContent = waiting.length || '';
   if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
   referrals = await fetchAll(() => db.from('referrals').select('*').eq('business_id', bizId).order('created_at').order('id'));
   people = await fetchAll(() => db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').order('id'));
