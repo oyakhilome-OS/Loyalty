@@ -69,7 +69,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 body[data-view=auth]{background:linear-gradient(100deg,#fff 50%,#ece5f1 50%)}
 body[data-view=auth] main{min-height:100vh;align-items:center;gap:64px}
 body[data-view=auth] #auth{border:0;padding:0;background:none}
-body[data-view=auth] #title,#pitch{display:none}
+#pitch{display:none}
 body[data-view=auth] #pitch{display:block}
 #pitch h2{font-size:clamp(34px,5vw,52px);font-weight:800;margin-bottom:14px}#pitch p{color:var(--muted);font-size:17px;max-width:42ch}
 body[data-view=auth] .card{rotate:3deg;max-width:400px;justify-self:center}
@@ -85,8 +85,17 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #poster{display:none}
 @media(max-width:760px){body[data-view=auth]{background:var(--paper)}body[data-view=auth] .card{rotate:none}
 nav button{flex-direction:column;gap:2px;font-size:11px}}
-@media print{body>*{display:none!important}body{background:#fff}body>#poster{display:block!important;text-align:center;padding:40px}
-#poster img{display:block;margin:24px auto}#poster .logo{max-height:110px}#poster .code{width:320px}#poster h1{font-size:44px}#poster p{font-size:22px}}
+@page{size:A4;margin:0}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body>*{display:none!important}body{background:#fff}
+body>#poster{display:block!important;text-align:center;height:296mm;overflow:hidden}
+#poster .top{background:var(--brand);color:var(--on);padding:14mm 12mm 30mm;border-radius:0 0 50% 50%/0 0 14mm 14mm}
+#poster .logo{max-height:28mm;max-width:60mm;border-radius:4mm}#poster h1{font-size:38px;margin:5mm 0 0}#poster .top p{font-size:22px;margin:2mm 0 0}
+#poster .frame{width:108mm;margin:-20mm auto 6mm;padding:7mm;background:#fff;border:2mm solid var(--brand);border-radius:8mm}
+#poster .code{width:100%;display:block}#poster h2{font-size:27px;margin:0 8mm 6mm}
+#poster .steps{display:flex;gap:6mm;padding:0 14mm}#poster .steps div{flex:1;font-size:15px}
+#poster .steps b{display:grid;place-items:center;width:11mm;height:11mm;margin:0 auto 3mm;border-radius:50%;background:var(--brand);color:var(--on)}
+#poster>p{color:#666;margin-top:7mm}}
 </style>
 </head>
 <body data-view="auth">
@@ -98,9 +107,12 @@ nav button{flex-direction:column;gap:2px;font-size:11px}}
   <h1 id="title">Sign in</h1>
 
   <form id="auth">
-    <label>Email<input name="email" type="email" required autocomplete="email"></label>
-    <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
-    <button>Sign in</button> <button type="button" class="link" id="signup">Create account</button>
+    <label id="emailRow">Email<input name="email" type="email" required autocomplete="email"></label>
+    <label id="passRow"><span>Password</span><input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+    <label id="confirmRow" hidden>Confirm password<input name="confirm" type="password" required disabled minlength="8" autocomplete="new-password"></label>
+    <label class="tick" id="showRow"><input type="checkbox" id="showPass">Show password</label>
+    <button id="authGo">Sign in</button>
+    <p><button type="button" class="link" id="forgot">Forgot password?</button> <button type="button" class="link" id="signup">Create account</button></p>
   </form>
 
   <form id="biz" hidden>
@@ -161,6 +173,7 @@ nav button{flex-direction:column;gap:2px;font-size:11px}}
     <h2>Your counter QR code</h2>
     <p>Print this so new customers can sign up. It also works as a backup check-in.</p>
     <div class="qr" id="bizQr"></div>
+    <p><button type="button" id="printQr">Print poster</button></p>
     <p><a id="bizLink" target="_blank">Open the check-in page</a></p>
 </section>
     <section data-tab="customers">
@@ -352,16 +365,41 @@ async function route() {
   show('home', b.name);
 }
 
-async function signIn(method) {
-  if (!auth.reportValidity()) return;
-  await run(auth, async () => {
-    const { data } = check(await db.auth[method]({ email: auth.email.value, password: auth.password.value }));
-    if (!data.session) $('msg').textContent = 'Check your email to confirm your account, then sign in.';
-    else await route();
-  });
+let mode = 'in';
+function setMode(next) {
+  mode = next; $('msg').textContent = '';
+  const [title, button] = { in: ['Sign in', 'Sign in'], up: ['Create your account', 'Create account'],
+    forgot: ['Reset your password', 'Email me a reset link'], reset: ['Choose a new password', 'Save new password'] }[mode];
+  $('title').textContent = title; $('authGo').textContent = button;
+  const off = (row, input, hide) => { $(row).hidden = hide; auth[input].disabled = hide; };
+  off('emailRow', 'email', mode === 'reset');
+  off('passRow', 'password', mode === 'forgot');
+  off('confirmRow', 'confirm', mode !== 'up' && mode !== 'reset');
+  $('showRow').hidden = mode === 'forgot';
+  auth.password.autocomplete = mode === 'in' ? 'current-password' : 'new-password';
+  $('passRow').firstChild.textContent = mode === 'reset' ? 'New password' : 'Password';
+  $('forgot').hidden = mode !== 'in';
+  $('signup').hidden = mode === 'reset';
+  $('signup').textContent = mode === 'in' ? 'Create account' : 'Back to sign in';
 }
-auth.onsubmit = e => { e.preventDefault(); signIn('signInWithPassword'); };
-$('signup').onclick = () => signIn('signUp');
+$('showPass').onchange = e => auth.password.type = auth.confirm.type = e.target.checked ? 'text' : 'password';
+$('signup').onclick = () => setMode(mode === 'in' ? 'up' : 'in');
+$('forgot').onclick = () => setMode('forgot');
+auth.onsubmit = e => { e.preventDefault(); run(auth, async () => {
+  const email = auth.email.value, password = auth.password.value;
+  if ((mode === 'up' || mode === 'reset') && password !== auth.confirm.value) throw new Error('The two passwords do not match.');
+  if (mode === 'forgot') {
+    check(await db.auth.resetPasswordForEmail(email, { redirectTo: base }));
+    $('msg').textContent = 'If that email has an account, a reset link is on its way.';
+  } else if (mode === 'reset') {
+    check(await db.auth.updateUser({ password }));
+    history.replaceState(null, '', base); auth.reset(); setMode('in'); await route(); toast('Password changed.');
+  } else {
+    const { data } = check(await db.auth[mode === 'up' ? 'signUp' : 'signInWithPassword']({ email, password }));
+    if (!data.session) { setMode('in'); $('msg').textContent = 'Check your email to confirm your account, then sign in.'; }
+    else await route();
+  }
+}); };
 $('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
@@ -416,16 +454,21 @@ const ICONS = { overview: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', checkin: 'M4 8V4h4M16
   messages: 'M21 12a8 8 0 01-12 7l-6 2 2-5a8 8 0 1116-4z', rewards: 'M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7C6 7 7 1 12 7c5-6 6 0 0 0',
   reports: 'M4 21V10M10 21V3M16 21v-7M22 21H2', more: 'M4 6h16M4 12h16M4 18h16', admin: 'M12 2l8 4v6c0 5-3 8-8 10-5-2-8-5-8-10V6z' };
 document.querySelectorAll('[data-go]').forEach(b => b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[b.dataset.go]}"/></svg>`));
-function poster() {
+async function poster() {
   const code = $('bizQr').querySelector('canvas');
   if (!code) return;
   const img = (src, cls) => Object.assign(document.createElement('img'), { src, className: cls, alt: '' });
+  const block = (cls, ...children) => { const d = el('div', '', cls); d.append(...children); return d; };
   const picture = img(code.toDataURL(), 'code');
-  $('poster').replaceChildren(...(business.logo_url ? [img(business.logo_url, 'logo')] : []),
-    el('h1', business.name), el('p', 'Scan to join our rewards'), picture, el('p', 'Use your phone camera. No app needed.'));
-  picture.decode().then(() => print());
+  const top = block('top', ...(business.logo_url ? [img(business.logo_url, 'logo')] : []), el('h1', business.name), el('p', 'Join our rewards'));
+  const reward = rewards.filter(live).at(-1);
+  const steps = block('steps', ...['Scan with your phone camera', 'Enter your name and number', 'Collect rewards on every visit']
+    .map((text, i) => block('', el('b', i + 1), el('span', text))));
+  $('poster').replaceChildren(top, block('frame', picture), ...(reward ? [el('h2', `Earn: ${reward.title}`)] : []), steps, el('p', 'No app to download'));
+  await Promise.all([...$('poster').querySelectorAll('img')].map(x => x.decode().catch(() => {})));
+  print();
 }
-$('qPoster').onclick = poster;
+$('qPoster').onclick = $('printQr').onclick = poster;
 $('qScan').onclick = () => { go('checkin'); $('scan').click(); };
 $('qMessage').onclick = () => go('messages');
 
@@ -556,6 +599,21 @@ $('saveTemplate').onclick = async () => {
   if (!error) business.templates = templates;
   toast(error ? error.message : 'Message saved.');
 };
+
+// Printable QR code. High error correction keeps it readable with a logo on top.
+async function brandedQr(text, logoUrl) {
+  const box = document.createElement('div');
+  new QRCode(box, { text, width: 720, height: 720, correctLevel: QRCode.CorrectLevel.H });
+  const canvas = box.querySelector('canvas');
+  if (logoUrl) try {
+    const image = new Image(); image.crossOrigin = 'anonymous'; image.src = `${logoUrl}?qr`;
+    await image.decode();
+    const g = canvas.getContext('2d'), size = 160, scale = size / Math.max(image.width, image.height);
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(360 - 95, 360 - 95, 190, 190, 36); g.fill();
+    g.drawImage(image, 360 - image.width * scale / 2, 360 - image.height * scale / 2, image.width * scale, image.height * scale);
+  } catch {}
+  return canvas;
+}
 
 // Staff side
 async function fetchAll(query) {  // Supabase returns at most 1000 rows per request
@@ -783,7 +841,10 @@ async function loadStaff(b, p, r) {
       })]));
   }));
   const link = `${base}?checkin=${b.checkin_code}`;
-  qr('bizQr', link); $('bizLink').href = link;
+  $('bizLink').href = link;
+  const counterQr = await brandedQr(link, b.logo_url);
+  counterQr.style.cssText = 'width:220px;height:220px;display:block';
+  $('bizQr').replaceChildren(counterQr);
   const waiting = check(await db.from('visits').select('id, created_at, customers(full_name, phone)')
     .eq('business_id', bizId).eq('status', 'pending').order('created_at')).data;
   $('pending').replaceChildren(...waiting.map(v => row(
@@ -1004,6 +1065,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 } else {
   db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const fail = e => $('msg').textContent = e.message;
+  const recovering = (location.hash || '').includes('type=recovery');  // read before Supabase clears it
   if (token) showCard().catch(fail);
   else if (code) {
     $('card').hidden = true;
@@ -1015,7 +1077,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
       join.querySelector('button').textContent = 'Join';
       $('title').textContent = 'You have been invited';
     } else if (!saved().length) checkInSaved().catch(fail);
-  } else route().catch(fail);
+  } else if (recovering) { show('auth', ''); setMode('reset'); }
+  else route().catch(fail);
 }
 </script>
 </body>
