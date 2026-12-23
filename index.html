@@ -55,11 +55,46 @@ body.app main{margin-left:0;padding:20px 14px 96px}
 body.app nav{flex-direction:row;inset:auto 0 0 0;width:auto;padding:8px 4px calc(8px + env(safe-area-inset-bottom));overflow-x:auto}
 nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:nowrap}nav button[aria-current]{box-shadow:inset 0 -3px var(--accent)}}
 </style>
+<style>
+:root{--brand:#4b1d6b;--on:#fff}
+.card{background:linear-gradient(150deg,var(--brand) 55%,color-mix(in srgb,var(--brand),#000 var(--shade,38%)));color:var(--on);border-radius:26px;padding:26px;box-shadow:0 30px 60px -24px var(--brand)}
+.card::before{display:none}.card h2{font-size:25px}
+#pLogo{margin:0 0 14px;box-shadow:none}
+.stamps{counter-reset:s;gap:11px;margin:20px 0}
+.stamps i,.stamps i.on{counter-increment:s;border:1.5px dashed color-mix(in srgb,var(--on) 60%,transparent);font:600 14px 'Bricolage Grotesque',sans-serif}
+.stamps i:not(.on)::after{content:counter(s);opacity:.7}.stamps i:last-child:not(.on)::after{content:"★";font-size:20px;opacity:1}
+.stamps i.on{border:0;background:var(--on)}.stamps i.on::after{color:var(--brand);font-size:20px}
+.card #pReward{font:600 19px/1.35 'Bricolage Grotesque',sans-serif}
+.card .row{background:none;border:0;border-top:1px solid color-mix(in srgb,var(--on) 25%,transparent);border-radius:0;padding:10px 0;margin:0}
+body[data-view=auth]{background:linear-gradient(100deg,#fff 50%,#ece5f1 50%)}
+body[data-view=auth] main{min-height:100vh;align-items:center;gap:64px}
+body[data-view=auth] #auth{border:0;padding:0;background:none}
+body[data-view=auth] #title,#pitch{display:none}
+body[data-view=auth] #pitch{display:block}
+#pitch h2{font-size:clamp(34px,5vw,52px);font-weight:800;margin-bottom:14px}#pitch p{color:var(--muted);font-size:17px;max-width:42ch}
+body[data-view=auth] .card{rotate:3deg;max-width:400px;justify-self:center}
+body[data-view=my] main,body[data-view=join] main{max-width:460px;grid-template-columns:1fr;gap:20px}
+body[data-view=my] #title{text-align:center}
+#my{text-align:center}#my .qr{margin:auto}#my .row{justify-content:center}
+body.app nav{background:#1c1226}nav button{display:flex;align-items:center;gap:10px}
+nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hello{background:var(--brand);color:var(--on);border-radius:22px;padding:26px;margin-bottom:20px}
+.hello h2{font-size:28px}.hello button{background:var(--on);color:var(--brand);margin:6px 8px 0 0}
+#people .row::before{content:attr(data-i);width:38px;height:38px;border-radius:50%;background:var(--brand);color:var(--on);display:grid;place-items:center;font-weight:600;font-size:13px}
+#people .row>span:first-child{flex:1;min-width:150px}
+#poster{display:none}
+@media(max-width:760px){body[data-view=auth]{background:var(--paper)}body[data-view=auth] .card{rotate:none}
+nav button{flex-direction:column;gap:2px;font-size:11px}}
+@media print{body>*{display:none!important}body{background:#fff}body>#poster{display:block!important;text-align:center;padding:40px}
+#poster img{display:block;margin:24px auto}#poster .logo{max-height:110px}#poster .code{width:320px}#poster h1{font-size:44px}#poster p{font-size:22px}}
+</style>
 </head>
-<body>
+<body data-view="auth">
 <nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
 <main>
 <section>
+  <div id="pitch"><h2>Turn first visits into regulars</h2>
+  <p>Your own digital loyalty card, with rewards, referrals and follow-ups. Customers need no app.</p></div>
   <h1 id="title">Sign in</h1>
 
   <form id="auth">
@@ -83,7 +118,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
     <label>Social media links, one per line<textarea name="socials" rows="2"></textarea></label>
     <label>Booking or ordering link<input name="booking_url" type="url" placeholder="https://"></label>
     <label>Logo (PNG, JPG or WebP, up to 1 MB)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-    <label>Brand colour<input name="brand_color" type="color" value="#12372a"></label>
+    <label>Brand colour<input name="brand_color" type="color" value="#4b1d6b"></label>
     <label>Message customers by<select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></label>
     <button>Save business</button> <button type="button" class="link cancel" hidden>Cancel</button>
   </form>
@@ -106,6 +141,8 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 
   <div id="home" hidden>
     <section data-tab="overview">
+    <div class="hello"><h2 id="hello"></h2>
+      <button type="button" id="qScan">Scan a card</button><button type="button" id="qMessage">Message customers</button><button type="button" id="qPoster">Print counter poster</button></div>
     <div class="metrics" id="metrics"></div>
     <div id="charts"></div>
     <h2>Recent activity</h2>
@@ -242,6 +279,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 <dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput" type="number" min="0" step="any" aria-label="Amount">
 <p><button value="ok">Confirm</button> <button value="" class="link" formnovalidate>Cancel</button></p></form></dialog>
 <div id="toast" role="status" hidden></div>
+<div id="poster"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
@@ -257,6 +295,7 @@ let db, bizId;
 
 function show(id, title) {
   document.body.classList.toggle('app', id === 'home');
+  document.body.dataset.view = id;
   ['auth','biz','prog','home','join','my'].forEach(x => $(x).hidden = x !== id);
   $('title').textContent = title;
   $('out').hidden = id === 'auth' || isCustomer;
@@ -275,7 +314,7 @@ async function run(form, fn) {
 function preview() {
   if (isCustomer || !$('home').hidden) return;
   const reward = prog.reward.value, n = +prog.threshold.value || 10, stamp = prog.kind.value === 'stamp';
-  $('card').style.setProperty('--brand', biz.brand_color.value);
+  theme(biz.brand_color.value); $('card').style.removeProperty('--brand');
   $('pName').textContent = biz.name.value || 'Your business';
   $('stamps').replaceChildren(...Array.from({length: stamp ? Math.min(n, 20) : 0}, (_, i) => {
     const s = document.createElement('i'); if (i < 3) s.className = 'on'; return s;
@@ -362,6 +401,33 @@ const base = location.origin + location.pathname;
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls || '' });
 const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
+
+// Look and feel
+function theme(color) {
+  const n = parseInt((color || '#4b1d6b').slice(1), 16);
+  const light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150;
+  const root = document.documentElement.style;
+  root.setProperty('--brand', color || '#4b1d6b');
+  root.setProperty('--on', light ? '#1a1220' : '#ffffff');
+  root.setProperty('--shade', light ? '4%' : '38%');
+}
+const ICONS = { overview: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', checkin: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10',
+  customers: 'M16 20v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 10a4 4 0 100-8 4 4 0 000 8M22 20v-2a4 4 0 00-3-4',
+  messages: 'M21 12a8 8 0 01-12 7l-6 2 2-5a8 8 0 1116-4z', rewards: 'M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7C6 7 7 1 12 7c5-6 6 0 0 0',
+  reports: 'M4 21V10M10 21V3M16 21v-7M22 21H2', more: 'M4 6h16M4 12h16M4 18h16', admin: 'M12 2l8 4v6c0 5-3 8-8 10-5-2-8-5-8-10V6z' };
+document.querySelectorAll('[data-go]').forEach(b => b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[b.dataset.go]}"/></svg>`));
+function poster() {
+  const code = $('bizQr').querySelector('canvas');
+  if (!code) return;
+  const img = (src, cls) => Object.assign(document.createElement('img'), { src, className: cls, alt: '' });
+  const picture = img(code.toDataURL(), 'code');
+  $('poster').replaceChildren(...(business.logo_url ? [img(business.logo_url, 'logo')] : []),
+    el('h1', business.name), el('p', 'Scan to join our rewards'), picture, el('p', 'Use your phone camera. No app needed.'));
+  picture.decode().then(() => print());
+}
+$('qPoster').onclick = poster;
+$('qScan').onclick = () => { go('checkin'); $('scan').click(); };
+$('qMessage').onclick = () => go('messages');
 
 // Navigation and pop-ups
 let scanner = null;
@@ -689,6 +755,7 @@ function listPeople() {
     action('Profile', async () => { await openProfile(c.id); $('profile').scrollIntoView({ behavior: 'smooth' }); return false; }),
     action('Copy card link', async () => { await navigator.clipboard.writeText(`${base}?card=${c.card_token}`); return false; })
   )));
+  $('people').querySelectorAll('.row').forEach((r, i) => r.dataset.i = found[i].full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase());
   if (!found.length) $('people').textContent = 'No customers found.';
 }
 async function loadStaff(b, p, r) {
@@ -698,7 +765,9 @@ async function loadStaff(b, p, r) {
   await loadTeam();
   const plan = b.plan_id && check(await db.from('plans').select('name').eq('id', b.plan_id).single()).data;
   $('myPlan').textContent = `Plan: ${plan?.name ?? 'none yet'}. Status: ${b.sub_status.replace('_', ' ')}.${b.paid_until ? ` Paid until ${day(b.paid_until)}.` : ''}`;
-  logo(b.logo_url); $('pName').textContent = b.name; $('card').style.setProperty('--brand', b.brand_color);
+  logo(b.logo_url); $('pName').textContent = b.name; theme(b.brand_color); $('card').style.removeProperty('--brand');
+  const hour = new Date().getHours();
+  $('hello').textContent = `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, ${b.name}`;
   rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
   const claims = await fetchAll(() => db.from('reward_redemptions').select('*').eq('business_id', bizId).order('created_at').order('id'));
   used = new Set(claims.map(x => `${x.customer_id} ${x.reward_id} ${x.cycle}`));
@@ -899,10 +968,12 @@ async function showCard() {
   if (!c) throw new Error('This card link is not valid.');
   remember(token);
   const next = c.rewards.length > 0;
-  $('card').style.cssText = `--brand:${c.business.color};order:-1;position:static`;
+  theme(c.business.color); $('card').style.cssText = 'order:-1;position:static';
   $('pName').textContent = c.business.name;
   circles(c.rewards.at(-1)?.threshold ?? 0, c.balance);
-  $('pReward').textContent = next ? `Your balance: ${c.balance}` : `Your balance: ${c.balance}. No rewards are available right now.`;
+  const goal = c.rewards.find(r => r.threshold > c.balance), ready = c.rewards.find(r => r.unlocked);
+  $('pReward').textContent = ready ? `Your reward is ready: ${ready.title}` : goal ? `${goal.threshold - c.balance} more to get ${goal.title}`
+    : next ? `Your balance: ${c.balance}` : 'No rewards are available right now.';
   $('rewardList').replaceChildren(...c.rewards.map(r => row(`${r.title} at ${r.threshold}: ${
     r.unlocked ? 'unlocked, show this to staff' : c.balance >= r.threshold ? 'already claimed' : `${r.threshold - c.balance} to go`}`)));
   $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
