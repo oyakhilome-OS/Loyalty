@@ -111,10 +111,27 @@ body:not([data-view=join]) main>section>.powered{display:none}
 :root[data-theme=dark] #toast{background:#ece8f1;color:#14101a}
 :root[data-theme=dark] dialog{background:var(--panel);color:var(--ink)}
 .card a{color:inherit}:root[data-theme=dark] .card a{color:inherit}
+.card{text-align:center}.card #pLogo{display:block;margin:0 auto 14px}.card #pLogo[hidden]{display:none}
+.card .qr{margin:14px auto 6px}.card .row{justify-content:center}.card .powered{color:inherit;opacity:.95}.card .powered img{background:#fff;border-radius:6px;padding:1px}
+body[data-view=my],body[data-view=join]{min-height:100vh;background:radial-gradient(130% 55% at 50% 0,color-mix(in srgb,var(--brand) 34%,var(--paper)),var(--paper) 75%) no-repeat,var(--paper)}
+body[data-view=my] main>#title{margin:8px 0 -14px;text-align:center}body[data-view=my] #myIntro{margin:0;text-align:center;color:var(--muted)}
+#share,.fold{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 14px 30px -22px var(--brand)}
+#share h2{margin-top:0}#wa{display:inline-block;background:#12763d;color:#fff;border-radius:99px;padding:10px 18px;text-decoration:none}
+.fold summary{cursor:pointer;font:700 19px 'Bricolage Grotesque',sans-serif}.fold[open] summary{margin-bottom:12px}
+#chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:18px}
+#chips button{background:var(--panel);color:var(--ink);border:1px solid var(--line);text-align:left;padding:14px;border-radius:16px}
+#chips b{display:block;font:800 28px 'Bricolage Grotesque',sans-serif}#chips button[aria-pressed=true]{background:var(--brand);color:var(--on);border-color:var(--brand)}
+.bubble{background:#dcf8c6;color:#14210f;border-radius:16px 16px 4px 16px;padding:14px 16px;margin:0 0 14px auto;max-width:460px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 6px 16px -10px #0006}
+#audience{margin-top:18px}#audience .row::before{content:attr(data-i);width:38px;height:38px;border-radius:50%;background:var(--brand);color:var(--on);display:grid;place-items:center;font-weight:600;font-size:13px}
+#audience .row>span:first-child{flex:1;min-width:150px}
+.send{display:inline-block;border-radius:99px;padding:8px 14px;margin-left:6px;text-decoration:none;background:#12763d;color:#fff}
+.send.email,:root[data-theme=dark] a.send.email{background:var(--brand);color:var(--on)}:root[data-theme=dark] a.send,:root[data-theme=dark] #wa{color:#fff}:root[data-theme=dark] a.send.email{color:var(--on)}
+body.app #out,body.app[data-tab=more] #out,body.app[data-tab=admin] #out{display:none}
+nav #navOut{margin-top:auto}
 </style>
 </head>
 <body data-view="auth">
-<nav id="nav" aria-label="Sections"><div class="pk "><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
+<nav id="nav" aria-label="Sections"><div class="pk "><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button><button type="button" id="navOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H4V3h5M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button></nav>
 <main>
 <section>
   <div id="pitch"><div class="pk "><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div><h2>Turn first visits into regulars</h2>
@@ -173,8 +190,7 @@ body:not([data-view=join]) main>section>.powered{display:none}
       <button type="button" id="qScan">Scan a card</button><button type="button" id="qMessage">Message customers</button><button type="button" id="qPoster">Print counter poster</button></div>
     <div class="metrics" id="metrics"></div>
     <div id="charts"></div>
-    <h2>Recent activity</h2>
-    <div id="activity"></div>
+    <details class="fold"><summary>Recent activity</summary><div id="activity"></div></details>
     </section>
     <section data-tab="checkin">
     <div class="panel">
@@ -215,9 +231,11 @@ body:not([data-view=join]) main>section>.powered{display:none}
     </section>
     <section data-tab="messages">
     <h2>Follow-ups</h2>
-    <label>Who to message<select id="segment"></select></label>
+    <select id="segment" aria-label="Who to message" hidden></select>
+    <div id="chips"></div>
     <label>Message<textarea id="template" rows="4"></textarea></label>
     <p><small>You can use {name}, {business}, {reward}, {link} (their card) and {invite} (their referral link).</small></p>
+    <div class="bubble" id="bubble"></div>
     <button type="button" id="saveTemplate">Save message</button>
     <p id="skipped"></p>
     <div id="audience"></div>
@@ -282,13 +300,13 @@ body:not([data-view=join]) main>section>.powered{display:none}
 
   <div id="my" hidden>
     <p id="status"></p>
-    <p>Save this page to get back to your card.</p>
+    <p id="myIntro">Save this page to get back to your card.</p>
     <div id="share" hidden>
       <h2>Invite a friend</h2>
       <p id="shareText"></p>
       <p><a id="wa" target="_blank" rel="noopener">Share on WhatsApp</a> &nbsp; <button type="button" class="link" id="copyRef">Copy link</button></p>
     </div>
-    <h2 id="yourVisits">Your visits</h2><div id="history"></div>
+    <details class="fold"><summary id="yourVisits">Your visits</summary><div id="history"></div></details>
   </div>
 
   <p id="msg" role="status"></p>
@@ -423,6 +441,7 @@ auth.onsubmit = e => { e.preventDefault(); run(auth, async () => {
     else await route();
   }
 }); };
+$('navOut').onclick = () => $('out').click();
 $('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 biz.onsubmit = e => { e.preventDefault(); run(biz, async () => {
@@ -590,16 +609,23 @@ function fill(c) {
     link: `${base}?card=${c.card_token}`, invite: `${base}?checkin=${business.checkin_code}&ref=${refs[c.id]}` };
   return $('template').value.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all) + STOP;
 }
+function showPreview() {
+  const c = people.filter(SEGMENTS[$('segment').value][1]).find(x => x.marketing_consent);
+  $('bubble').textContent = c ? fill(c) : 'A preview appears when someone is in this list.';
+}
+$('template').oninput = showPreview;
 function listAudience() {
+  showPreview();
+  $('chips').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.key === $('segment').value));
   const key = $('segment').value, matched = people.filter(SEGMENTS[key][1]);
   const list = matched.filter(c => c.marketing_consent);
   $('skipped').textContent = matched.length > list.length
     ? `${matched.length - list.length} left out: they have not agreed to receive messages.` : '';
   $('audience').replaceChildren(...list.map(c => {
     const last = messages.find(m => m.customer_id === c.id && m.segment === key);
-    const info = `${c.full_name}${last ? ` (opened ${day(last.created_at)})` : ''}`;
+    const info = `${c.full_name}${last ? ` (opened ${stamp(last.created_at)})` : ''}`;
     const link = (label, channel, href) => {
-      const a = el('a', label); a.target = '_blank'; a.rel = 'noopener'; a.style.marginRight = '12px';
+      const a = el('a', label, `send ${channel}`); a.target = '_blank'; a.rel = 'noopener';
       a.onclick = async () => {
         a.href = href();  // built at click time so it uses the message as typed
         const m = { business_id: bizId, customer_id: c.id, segment: key, channel };
@@ -612,6 +638,7 @@ function listAudience() {
     return row(info, link('WhatsApp', 'whatsapp', () => `https://wa.me/${c.phone.slice(1)}?text=${encodeURIComponent(fill(c))}`),
       ...(c.email ? [link('Email', 'email', () => `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(business.name)}&body=${encodeURIComponent(fill(c))}`)] : []));
   }));
+  $('audience').querySelectorAll('.row').forEach((r, i) => r.dataset.i = list[i].full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase());
   if (!list.length) $('audience').textContent = 'Nobody in this list right now.';
 }
 function pickSegment() {
@@ -625,6 +652,12 @@ async function loadFollowups() {
   const was = $('segment').value;
   $('segment').replaceChildren(...Object.entries(SEGMENTS).map(([k, x]) => new Option(`${x[0]} (${people.filter(x[1]).length})`, k)));
   $('segment').value = was || 'thanks';
+  $('chips').replaceChildren(...Object.entries(SEGMENTS).map(([key, x]) => {
+    const b = el('button'); b.type = 'button'; b.dataset.key = key;
+    b.append(el('b', people.filter(x[1]).length), el('span', x[0]));
+    b.onclick = () => { $('segment').value = key; pickSegment(); };
+    return b;
+  }));
   $('saveTemplate').hidden = !isOwner;
   pickSegment();
 }
@@ -710,7 +743,7 @@ function dashboard(visits, claims) {
     ...referrals.map(r => [r.created_at, `${names[r.friend_id]} joined through ${names[r.referrer_id]}`]),
     ...claims.map(x => [x.created_at, `${names[x.customer_id]} redeemed ${rewards.find(r => r.id === x.reward_id)?.title ?? 'a reward'}`])
   ].sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 10);
-  $('activity').replaceChildren(...feed.map(([at, text]) => row(`${day(at)}: ${text}`)));
+  $('activity').replaceChildren(...feed.map(([at, text]) => row(`${stamp(at)}: ${text}`)));
   if (!feed.length) $('activity').textContent = 'Nothing yet.';
 }
 let people = [], rewards = [], used = new Set(), programme, business, editing = null, referrals = [];
@@ -786,7 +819,8 @@ function row(text, ...buttons) {
 }
 const DAY = 864e5;
 const inactive = c => Date.now() - new Date(c.last_visit || c.created_at) > 30 * DAY;
-const day = d => new Date(d).toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+const day = d => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Africa/Johannesburg', day: '2-digit', month: '2-digit', year: 'numeric' });
+const stamp = d => `${day(d)} ${new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false })}`;
 const cust = $('cust');
 let openId = null;
 function listFilters() {
@@ -808,7 +842,7 @@ async function openProfile(id) {
   const done = visits.filter(v => v.status === 'approved').map(v => +new Date(v.created_at));
   const gap = done.length > 1 ? (done[0] - done.at(-1)) / (done.length - 1) : null;
   $('stats').textContent = t([`Joined ${day(c.created_at)}`, `${c.total_visits} visits`, `balance ${c.balance}`,
-    `${claims.length} rewards redeemed`, c.last_visit ? `last visit ${day(c.last_visit)}` : 'no confirmed visit yet',
+    `${claims.length} rewards redeemed`, c.last_visit ? `last visit ${stamp(c.last_visit)}` : 'no confirmed visit yet',
     gap ? `next visit expected around ${day(done[0] + gap)}` : 'next visit: needs at least 2 visits',
     ...(inactive(c) ? ['inactive'] : [])].join(' · '));
   const words = { pending: 'waiting', approved: 'confirmed', rejected: 'rejected', reversed: 'reversed' };
@@ -821,7 +855,7 @@ async function openProfile(id) {
     }),
     ...claims.map(x => ({ at: x.created_at, text: `Redeemed: ${rewards.find(r => r.id === x.reward_id)?.title ?? 'reward'}` }))
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
-  $('timeline').replaceChildren(...items.map(i => row(`${day(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
+  $('timeline').replaceChildren(...items.map(i => row(`${stamp(i.at)}: ${i.text}`, ...(i.undo ? [action('Reverse', async () => {
     if (!await ask(t('Reverse this visit and remove what it earned?'))) return false;
     await rpc('reverse_visit', { p_visit: i.undo, p_why: 'reversed from profile' });
   })] : []))));
@@ -905,7 +939,7 @@ async function loadStaff(b, p, r) {
   const waiting = check(await db.from('visits').select('id, created_at, customers(full_name, phone)')
     .eq('business_id', bizId).eq('status', 'pending').order('created_at')).data;
   $('pending').replaceChildren(...waiting.map(v => row(
-    `${v.customers.full_name}, ${new Date(v.created_at).toLocaleString('en-ZA')}`,
+    `${v.customers.full_name}, ${stamp(v.created_at)}`,
     action('Approve', async () => {
       const amount = await askAmount();
       if (amount === false) return false;
@@ -989,7 +1023,7 @@ async function loadAdmin() {
   }));
   $('planList').replaceChildren(...plans.map(p => row(`${p.name}: R${p.price_monthly} per month, ${p.max_customers ?? 'unlimited'} customers`)));
   if (!plans.length) $('planList').textContent = 'No plans yet.';
-  $('adminFeed').replaceChildren(...data.activity.map(a => row(`${day(a.created_at)}: ${a.name}, ${a.action.replace('_', ' ')}`)));
+  $('adminFeed').replaceChildren(...data.activity.map(a => row(`${stamp(a.created_at)}: ${a.name}, ${a.action.replace('_', ' ')}`)));
 }
 $('planForm').onsubmit = e => { e.preventDefault(); const f = $('planForm'); run(f, async () => {
   check(await db.from('plans').upsert({ name: f.pn.value.trim(), price_monthly: +f.price.value, max_customers: f.cap.value ? +f.cap.value : null }, { onConflict: 'name' }));
@@ -1049,7 +1083,7 @@ function report() {
 $('from').onchange = $('to').onchange = report;
 $('csv').onclick = () => {
   const cell = v => `"${String(v).replaceAll('"', '""')}"`;
-  const text = [['Measure', 'Value'], ['From', $('from').value], ['To', $('to').value], ...reportRows].map(r => r.map(cell).join(',')).join('\n');
+  const text = [['Measure', 'Value'], ['From', day($('from').value)], ['To', day($('to').value)], ...reportRows].map(r => r.map(cell).join(',')).join('\n');
   const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = 'loyalty-report.csv'; a.click();
   URL.revokeObjectURL(a.href);
 };
@@ -1086,7 +1120,8 @@ async function showCard() {
   if (!c) throw new Error('This card link is not valid.');
   remember(token);
   const next = c.rewards.length > 0;
-  theme(c.business.color); $('card').style.cssText = 'order:-1;position:static';
+  theme(c.business.color); $('card').style.cssText = 'position:static';
+  document.querySelector('main').prepend($('title'), $('myIntro'));
   $('pName').textContent = c.business.name;
   const validity = (await db.rpc('get_validity', { p_token: token })).data || [];
   const until = r => { const v = validity.find(x => x.title === r.title && x.threshold === r.threshold); return v ? ` (valid until ${day(v.until)})` : ''; };
@@ -1114,7 +1149,7 @@ async function showCard() {
   const terms = await db.rpc('get_terms', { p_token: token });
   $('pTerms').textContent = terms.data ? `Terms: ${terms.data}` : '';
   const words = { pending: 'waiting', approved: 'confirmed', rejected: 'not accepted', reversed: 'reversed' };
-  $('history').replaceChildren(...c.visits.map(v => row(`${new Date(v.at).toLocaleDateString('en-ZA')}: ${words[v.status]}`)));
+  $('history').replaceChildren(...c.visits.map(v => row(`${stamp(v.at)}: ${words[v.status]}`)));
   word = c.business.terms?.visit || 'visit';
   $('yourVisits').textContent = t('Your visits');
   show('my', `Hi, ${c.name}`);
