@@ -44,7 +44,8 @@ nav button{background:none;text-align:left;color:#bcd0c7}nav button[aria-current
 #badge{background:var(--accent);color:#1d1400;border-radius:99px;padding:0 7px;margin-left:6px}#badge:empty{display:none}
 body.app .card,body.app #out{display:none}
 body.app[data-tab=rewards] .card{display:block;position:static;max-width:420px}
-body.app[data-tab=more] #out{display:inline-block}
+body.app[data-tab=admin] section[data-tab=admin]{display:block}
+body.app[data-tab=admin] #out,body.app[data-tab=more] #out{display:inline-block}
 body.app section[data-tab]{display:none}
 body.app[data-tab=overview] section[data-tab=overview],body.app[data-tab=checkin] section[data-tab=checkin],body.app[data-tab=customers] section[data-tab=customers],body.app[data-tab=messages] section[data-tab=messages],body.app[data-tab=rewards] section[data-tab=rewards],body.app[data-tab=more] section[data-tab=more]{display:block}
 dialog{border:0;border-radius:var(--r);padding:22px;width:min(360px,92vw);box-shadow:0 30px 60px #0005}dialog::backdrop{background:#0c2a2188}
@@ -56,7 +57,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 </style>
 </head>
 <body>
-<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="more">More</button></nav>
+<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
 <main>
 <section>
   <h1 id="title">Sign in</h1>
@@ -170,7 +171,20 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
       <button>Save reward</button> <button type="button" class="link" id="rwClear">Clear</button>
     </form>
     </section>
+    <section data-tab="admin">
+      <div class="metrics" id="adminTotals"></div>
+      <h2>Businesses</h2><div id="adminList"></div>
+      <h2>Plans</h2><div id="planList"></div>
+      <form id="planForm" class="panel">
+        <label>Plan name<input name="pn" required></label>
+        <label>Price per month (rand)<input name="price" type="number" min="0" step="0.01" required></label>
+        <label>Customer limit (empty for unlimited)<input name="cap" type="number" min="1"></label>
+        <button>Save plan</button>
+      </form>
+      <h2>Platform activity</h2><div id="adminFeed"></div>
+    </section>
     <section data-tab="more">
+      <p class="panel" id="myPlan"></p>
     <p><button type="button" class="link" id="editBiz">Edit business</button> &nbsp; <button type="button" class="link" id="editProg">Edit programme</button></p>
     <div id="team">
       <h2>Staff</h2>
@@ -269,6 +283,13 @@ async function route() {
   const mine = async () => check(await db.from('business_members').select('business_id, role').eq('user_id', session.user.id).limit(1)).data;
   let m = await mine();
   if (!m.length && (await db.rpc('claim_invite')).data) m = await mine();
+  const admin = (await db.rpc('am_i_admin')).data === true;
+  document.querySelector('[data-go=admin]').hidden = !admin;
+  if (admin) await loadAdmin();
+  if (!m.length && admin) {
+    document.querySelectorAll('[data-go]').forEach(x => x.hidden = x.dataset.go !== 'admin');
+    go('admin'); return show('home', 'Platform admin');
+  }
   if (!m.length) return show('biz', 'Tell us about your business');
   bizId = m[0].business_id; isOwner = m[0].role === 'owner';
   const b = check(await db.from('businesses').select('*').eq('id', bizId).single()).data;
@@ -665,6 +686,8 @@ async function loadStaff(b, p, r) {
   word = WORDS[b.industry]; wording();
   $('editBiz').hidden = $('editProg').hidden = $('rw').hidden = !isOwner;
   await loadTeam();
+  const plan = b.plan_id && check(await db.from('plans').select('name').eq('id', b.plan_id).single()).data;
+  $('myPlan').textContent = `Plan: ${plan?.name ?? 'none yet'}. Status: ${b.sub_status.replace('_', ' ')}.${b.paid_until ? ` Paid until ${day(b.paid_until)}.` : ''}`;
   logo(b.logo_url); $('pName').textContent = b.name; $('card').style.setProperty('--brand', b.brand_color);
   rewards = check(await db.from('rewards').select('*').eq('business_id', bizId).order('threshold')).data;
   const claims = await fetchAll(() => db.from('reward_redemptions').select('*').eq('business_id', bizId).order('created_at').order('id'));
@@ -737,6 +760,43 @@ $('scan').onclick = async () => {
   } catch { await stopScan(); toast('Camera unavailable. Allow camera access and try again.'); }
 };
 $('stopScan').onclick = stopScan;
+
+// Platform admin
+function picker(label, options, value) {
+  const s = el('select'); s.setAttribute('aria-label', label);
+  s.append(...options.map(([v, text]) => new Option(text, v))); s.value = value ?? '';
+  return s;
+}
+async function loadAdmin() {
+  const data = await rpc('admin_overview');
+  const plans = check(await db.from('plans').select('*').order('price_monthly')).data;
+  const list = data.businesses;
+  const income = list.filter(b => b.sub_status === 'active').reduce((n, b) => n + Number(plans.find(p => p.id === b.plan_id)?.price_monthly || 0), 0);
+  $('adminTotals').replaceChildren(...[['Businesses', list.length], ['Customers', list.reduce((n, b) => n + b.customers, 0)],
+    ['Confirmed visits', list.reduce((n, b) => n + b.visits, 0)], ['Monthly income from active plans', `R${income.toLocaleString('en-ZA')}`]]
+    .map(([name, value]) => { const d = el('div'); d.append(el('span', name), el('b', value)); return d; }));
+  $('adminList').replaceChildren(...list.map(b => {
+    const plan = picker('Plan', [['', 'No plan'], ...plans.map(p => [p.id, p.name])], b.plan_id);
+    const sub = picker('Subscription', ['trial', 'active', 'past_due', 'cancelled'].map(x => [x, x.replace('_', ' ')]), b.sub_status);
+    const until = el('input'); until.type = 'date'; until.value = b.paid_until || ''; until.setAttribute('aria-label', 'Paid until');
+    const save = status => rpc('admin_set_business', { p_id: b.id, p_status: status, p_plan: plan.value || null, p_sub: sub.value, p_until: until.value || null });
+    const box = row(`${b.name} (${b.industry}, ${b.status}): ${b.customers} customers, ${b.visits} visits, last activity ${b.last_activity ? day(b.last_activity) : 'none'}`,
+      plan, sub, until,
+      action('Save', async () => { await save(b.status); toast('Saved.'); }),
+      action(b.status === 'active' ? 'Suspend' : 'Activate', async () => {
+        if (!await ask(`${b.status === 'active' ? 'Suspend' : 'Activate'} ${b.name}?`)) return false;
+        await save(b.status === 'active' ? 'suspended' : 'active');
+      }));
+    return box;
+  }));
+  $('planList').replaceChildren(...plans.map(p => row(`${p.name}: R${p.price_monthly} per month, ${p.max_customers ?? 'unlimited'} customers`)));
+  if (!plans.length) $('planList').textContent = 'No plans yet.';
+  $('adminFeed').replaceChildren(...data.activity.map(a => row(`${day(a.created_at)}: ${a.name}, ${a.action.replace('_', ' ')}`)));
+}
+$('planForm').onsubmit = e => { e.preventDefault(); const f = $('planForm'); run(f, async () => {
+  check(await db.from('plans').upsert({ name: f.pn.value.trim(), price_monthly: +f.price.value, max_customers: f.cap.value ? +f.cap.value : null }, { onConflict: 'name' }));
+  f.reset(); await route();
+}); };
 
 // Customer side
 const join = $('join');
