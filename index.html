@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up your loyalty card</title>
+<title>Perkback</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#132019;--muted:#5d6d65;--paper:#f2f5f3;--panel:#fff;--line:#e0e7e3;--deep:#0f3b2e;--accent:#f0ad24;--r:14px}
@@ -96,13 +97,18 @@ body>#poster{display:block!important;text-align:center;height:296mm;overflow:hid
 #poster .steps{display:flex;gap:6mm;padding:0 14mm}#poster .steps div{flex:1;font-size:15px}
 #poster .steps b{display:grid;place-items:center;width:11mm;height:11mm;margin:0 auto 3mm;border-radius:50%;background:var(--brand);color:var(--on)}
 #poster>p{color:#666;margin-top:7mm}}
+.pk{display:flex;align-items:center;gap:10px;font:800 22px 'Bricolage Grotesque',sans-serif}.pk img{width:34px;height:34px}
+#pitch .pk{margin-bottom:28px}nav .pk{color:#fff;padding:0 10px 18px}
+.powered{justify-content:center;font-size:14px;margin-top:18px;color:var(--muted)}.powered img{width:20px;height:20px}
+body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:none}
+@media(max-width:760px){nav .pk{display:none}}
 </style>
 </head>
 <body data-view="auth">
-<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
+<nav id="nav" aria-label="Sections"><div class="pk "><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
 <main>
 <section>
-  <div id="pitch"><h2>Turn first visits into regulars</h2>
+  <div id="pitch"><div class="pk "><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div><h2>Turn first visits into regulars</h2>
   <p>Your own digital loyalty card, with rewards, referrals and follow-ups. Customers need no app.</p></div>
   <h1 id="title">Sign in</h1>
 
@@ -277,6 +283,7 @@ body>#poster{display:block!important;text-align:center;height:296mm;overflow:hid
   </div>
 
   <p id="msg" role="status"></p>
+  <div class="pk powered"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div>
   <button class="link" id="out" hidden>Sign out</button>
 </section>
 
@@ -464,7 +471,8 @@ async function poster() {
   const reward = rewards.filter(live).at(-1);
   const steps = block('steps', ...['Scan with your phone camera', 'Enter your name and number', 'Collect rewards on every visit']
     .map((text, i) => block('', el('b', i + 1), el('span', text))));
-  $('poster').replaceChildren(top, block('frame', picture), ...(reward ? [el('h2', `Earn: ${reward.title}`)] : []), steps, el('p', 'No app to download'));
+  $('poster').replaceChildren(top, block('frame', picture), ...(reward ? [el('h2', `Earn: ${reward.title}`)] : []), steps, el('p', 'No app to download'),
+    block('pk powered', img(document.querySelector('link[rel=icon]').href, ''), el('span', 'Perkback')));
   await Promise.all([...$('poster').querySelectorAll('img')].map(x => x.decode().catch(() => {})));
   print();
 }
