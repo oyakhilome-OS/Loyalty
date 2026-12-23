@@ -100,8 +100,17 @@ body>#poster{display:block!important;text-align:center;height:296mm;overflow:hid
 .pk{display:flex;align-items:center;gap:10px;font:800 22px 'Bricolage Grotesque',sans-serif}.pk img{width:34px;height:34px}
 #pitch .pk{margin-bottom:28px}nav .pk{color:#fff;padding:0 10px 18px}
 .powered{justify-content:center;font-size:14px;margin-top:18px;color:var(--muted)}.powered img{width:20px;height:20px}
-body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:none}
+body:not([data-view=join]) main>section>.powered{display:none}
 @media(max-width:760px){nav .pk{display:none}}
+#mode{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:8;width:40px;height:40px;padding:0;border-radius:50%;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:18px}
+:root[data-theme=dark]{--ink:#ece8f1;--muted:#aaa2b5;--paper:#14101a;--panel:#1f1928;--line:#372e44;--deep:#6d4a93;color-scheme:dark}
+:root[data-theme=dark] a,:root[data-theme=dark] button.link{color:#cdb4ee}
+:root[data-theme=dark] input,:root[data-theme=dark] select,:root[data-theme=dark] textarea{border-color:#4a3f5a}
+:root[data-theme=dark] .row button{background:#372e44;color:#ece8f1}
+:root[data-theme=dark] body[data-view=auth]{background:var(--paper)}
+:root[data-theme=dark] #toast{background:#ece8f1;color:#14101a}
+:root[data-theme=dark] dialog{background:var(--panel);color:var(--ink)}
+.card a{color:inherit}:root[data-theme=dark] .card a{color:inherit}
 </style>
 </head>
 <body data-view="auth">
@@ -114,8 +123,8 @@ body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:non
 
   <form id="auth">
     <label id="emailRow">Email<input name="email" type="email" required autocomplete="email"></label>
-    <label id="passRow"><span>Password</span><input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
-    <label id="confirmRow" hidden>Confirm password<input name="confirm" type="password" required disabled minlength="8" autocomplete="new-password"></label>
+    <label id="passRow"><span>Password</span><input name="password" type="password" required minlength="6" autocomplete="current-password"></label>
+    <label id="confirmRow" hidden>Confirm password<input name="confirm" type="password" required disabled minlength="6" autocomplete="new-password"></label>
     <label class="tick" id="showRow"><input type="checkbox" id="showPass">Show password</label>
     <button id="authGo">Sign in</button>
     <p><button type="button" class="link" id="forgot">Forgot password?</button> <button type="button" class="link" id="signup">Create account</button></p>
@@ -150,6 +159,7 @@ body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:non
     <label>Stamps or points needed<input name="threshold" type="number" min="1" required value="10"></label></div>
     <label>Programme terms<textarea name="terms" rows="3"></textarea></label>
     <div id="refSettings" hidden>
+      <h2>How long rewards are valid</h2><p>Leave a date empty for no end date.</p><div id="validity"></div>
       <label class="tick"><input name="refOn" type="checkbox">Referral programme on</label>
       <label>Bonus for the customer who refers<input name="refMine" type="number" min="0" max="1000" step="1"></label>
       <label>Bonus for the new friend<input name="refFriend" type="number" min="0" max="1000" step="1"></label>
@@ -198,6 +208,7 @@ body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:non
         <label>Category<input name="pcategory" placeholder="VIP, regular, student"></label>
         <label class="tick"><input name="pconsent" type="checkbox">Agreed to receive offers and reminders</label>
         <button>Save customer</button> <button type="button" class="link" id="close">Close profile</button>
+        <button type="button" class="link" id="delCust" style="color:#c02626">Delete customer</button>
       </form>
       <h2>History</h2><div id="timeline"></div>
     </div>
@@ -271,9 +282,7 @@ body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:non
 
   <div id="my" hidden>
     <p id="status"></p>
-    <p>Show this code to staff on each visit. Save this page to get back to your card.</p>
-    <div class="qr" id="cardQr"></div>
-    <p><a id="book" target="_blank" rel="noopener" hidden>Book or order</a></p>
+    <p>Save this page to get back to your card.</p>
     <div id="share" hidden>
       <h2>Invite a friend</h2>
       <p id="shareText"></p>
@@ -294,12 +303,19 @@ body:not([data-view=my]):not([data-view=join]) main>section>.powered{display:non
   <p id="pReward">Your reward appears here</p>
   <div id="rewardList"></div>
   <p id="pTerms" style="white-space:pre-line;font-size:13px"></p>
+  <div id="cardExtras" hidden>
+    <div class="qr" id="cardQr"></div>
+    <p>Show this to staff on each visit</p>
+    <p><a id="book" target="_blank" rel="noopener" hidden></a></p>
+    <div class="pk powered"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%234b1d6b%22/%3E%3Cpath%20d%3D%22M8.5%2013.3A8%208%200%201%201%208.5%2018.7M7.5%208v5.5H13%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f0ad24%22/%3E%3C/svg%3E" alt="">Perkback</div>
+  </div>
 </aside>
 </main>
 <dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput" type="number" min="0" step="any" aria-label="Amount">
 <p><button value="ok">Confirm</button> <button value="" class="link" formnovalidate>Cancel</button></p></form></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="poster"></div>
+<button type="button" id="mode"></button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
@@ -434,6 +450,9 @@ prog.onsubmit = e => { e.preventDefault(); run(prog, async () => {
   const have = check(await db.from('rewards').select('id').eq('business_id', bizId)).data;
   if (!have.length) check(await db.from('rewards').insert({ business_id: bizId, title: prog.reward.value,
     type: 'promo', threshold: +prog.threshold.value, resets_card: true }));
+  if (programme && business.referral_on && !prog.refOn.checked && !await ask('Switch off the referral programme?')) return;
+  for (const input of $('validity').querySelectorAll('input')) if (programme && input.value !== input.defaultValue)
+    check(await db.from('rewards').update({ expires_at: input.value ? `${input.value}T23:59:59+02:00` : null }).eq('id', input.dataset.id));
   if (programme) check(await db.from('businesses').update({ referral_on: prog.refOn.checked,
     referrer_bonus: +prog.refMine.value, friend_bonus: +prog.refFriend.value }).eq('id', bizId));
   await route();
@@ -448,6 +467,16 @@ const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
 
 // Look and feel
+function setLight(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('mode').textContent = dark ? '☀' : '☾';
+  $('mode').title = dark ? 'Switch to day mode' : 'Switch to night mode';
+  $('mode').setAttribute('aria-label', $('mode').title);
+}
+let night = false;
+try { night = localStorage.getItem('night') === '1'; } catch {}
+setLight(night);
+$('mode').onclick = () => { night = !night; setLight(night); try { localStorage.setItem('night', night ? '1' : '0'); } catch {} };
 function theme(color) {
   const n = parseInt((color || '#4b1d6b').slice(1), 16);
   const light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150;
@@ -468,10 +497,9 @@ async function poster() {
   const block = (cls, ...children) => { const d = el('div', '', cls); d.append(...children); return d; };
   const picture = img(code.toDataURL(), 'code');
   const top = block('top', ...(business.logo_url ? [img(business.logo_url, 'logo')] : []), el('h1', business.name), el('p', 'Join our rewards'));
-  const reward = rewards.filter(live).at(-1);
   const steps = block('steps', ...['Scan with your phone camera', 'Enter your name and number', 'Collect rewards on every visit']
     .map((text, i) => block('', el('b', i + 1), el('span', text))));
-  $('poster').replaceChildren(top, block('frame', picture), ...(reward ? [el('h2', `Earn: ${reward.title}`)] : []), steps, el('p', 'No app to download'),
+  $('poster').replaceChildren(top, block('frame', picture), el('h2', 'Earn rewards when you come back'), steps, el('p', 'No app to download'),
     block('pk powered', img(document.querySelector('link[rel=icon]').href, ''), el('span', 'Perkback')));
   await Promise.all([...$('poster').querySelectorAll('img')].map(x => x.decode().catch(() => {})));
   print();
@@ -705,6 +733,12 @@ $('editProg').onclick = () => {
   prog.kind.value = programme.kind;
   prog.rate.value = programme.kind === 'spend' ? programme.per_currency : programme.per_visit;
   prog.terms.value = programme.terms_text || '';
+  $('validity').replaceChildren(...rewards.filter(r => r.active).map(r => {
+    const label = el('label', `${r.title}: valid until`), input = el('input');
+    input.type = 'date'; input.dataset.id = r.id;
+    input.defaultValue = r.expires_at ? sast(r.expires_at) : '';
+    label.append(input); return label;
+  }));
   prog.refOn.checked = business.referral_on; prog.refMine.value = business.referrer_bonus; prog.refFriend.value = business.friend_bonus;
   editMode(true); show('prog', 'Programme settings'); preview();
 };
@@ -768,6 +802,7 @@ async function openProfile(id) {
   const visits = check(await db.from('visits').select('*').eq('customer_id', id).order('created_at', { ascending: false })).data;
   const claims = check(await db.from('reward_redemptions').select('*').eq('customer_id', id)).data;
   openId = id;
+  $('delCust').hidden = !isOwner;
   cust.pname.value = c.full_name; cust.pphone.value = c.phone; cust.pemail.value = c.email || '';
   cust.pbirthday.value = c.birthday || ''; cust.pcategory.value = c.category || ''; cust.pconsent.checked = c.marketing_consent;
   const done = visits.filter(v => v.status === 'approved').map(v => +new Date(v.created_at));
@@ -794,6 +829,14 @@ async function openProfile(id) {
   $('profile').hidden = false;
 }
 $('filter').onchange = () => listPeople();
+$('delCust').onclick = async () => {
+  const c = people.find(x => x.id === openId);
+  if (!c || !await ask(`Delete ${c.full_name}? Their visits, rewards and history will be removed for good.`)) return;
+  try {
+    await rpc('delete_customer', { p_customer: c.id });
+    openId = null; $('profile').hidden = true; await route(); toast('Customer deleted.');
+  } catch (e) { toast(e.message); }
+};
 $('close').onclick = () => { openId = null; $('profile').hidden = true; };
 cust.onsubmit = e => { e.preventDefault(); run(cust, async () => {
   check(await db.from('customers').update({ full_name: cust.pname.value.trim(), phone: cust.pphone.value.trim(),
@@ -843,9 +886,15 @@ async function loadStaff(b, p, r) {
   $('noReset').hidden = open.some(x => x.resets_card);
   $('rewards').replaceChildren(...rewards.map(x => {
     const edit = el('button', 'Edit'); edit.type = 'button'; edit.onclick = () => editReward(x);
-    return row(`${x.title} at ${x.threshold}${x.active ? live(x) ? '' : ' (expired)' : ' (off)'}`, ...(!isOwner ? [] : [edit,
+    return row(`${x.title} at ${x.threshold}, ${x.expires_at ? `valid until ${day(x.expires_at)}` : 'no end date'}${x.active ? live(x) ? '' : ' (expired)' : ' (off)'}`, ...(!isOwner ? [] : [edit,
       action(x.active ? 'Switch off' : 'Switch on', async () => {
+        if (x.active && !await ask(`Switch off "${x.title}"? Customers will no longer see it.`)) return false;
         check(await db.from('rewards').update({ active: !x.active }).eq('id', x.id));
+      }), action('Delete', async () => {
+        if (!await ask(`Delete "${x.title}" for good?`)) return false;
+        const r = await db.from('rewards').delete().eq('id', x.id);
+        if (r.error?.code === '23503') throw new Error('Customers have claimed this reward, so it cannot be deleted. Switch it off instead.');
+        check(r);
       })]));
   }));
   const link = `${base}?checkin=${b.checkin_code}`;
@@ -883,7 +932,7 @@ async function scanned(text) {
   await stopScan();
   try {
     let token = null;
-    try { token = new URL(text).searchParams.get('card'); } catch {}
+    try { token = text.startsWith('PB:') ? text.slice(3) : new URL(text).searchParams.get('card'); } catch {}
     const c = token && people.find(x => x.card_token === token);
     if (!c) return toast('That is not a customer card for this business.');
     const waiting = check(await db.from('visits').select('id').eq('customer_id', c.id).eq('status', 'pending').limit(1)).data[0];
@@ -900,10 +949,10 @@ async function scanned(text) {
 }
 $('scan').onclick = async () => {
   $('scan').hidden = true; $('stopScan').hidden = false;
-  const current = scanner = new Html5Qrcode('reader');
+  const current = scanner = new Html5Qrcode('reader', { formatsToSupport: [0], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
   let done = false;
   try {
-    await current.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 },
+    await current.start({ facingMode: 'environment' }, { fps: 25, qrbox: (w, h) => { const side = Math.floor(Math.min(w, h) * 0.85); return { width: side, height: side }; } },
       text => { if (!done) { done = true; scanned(text); } });
     if (scanner !== current) await current.stop();  // closed while the camera was starting
   } catch { await stopScan(); toast('Camera unavailable. Allow camera access and try again.'); }
@@ -1039,15 +1088,20 @@ async function showCard() {
   const next = c.rewards.length > 0;
   theme(c.business.color); $('card').style.cssText = 'order:-1;position:static';
   $('pName').textContent = c.business.name;
+  const validity = (await db.rpc('get_validity', { p_token: token })).data || [];
+  const until = r => { const v = validity.find(x => x.title === r.title && x.threshold === r.threshold); return v ? ` (valid until ${day(v.until)})` : ''; };
   circles(c.rewards.at(-1)?.threshold ?? 0, c.balance);
   const goal = c.rewards.find(r => r.threshold > c.balance), ready = c.rewards.find(r => r.unlocked);
   $('pReward').textContent = ready ? `Your reward is ready: ${ready.title}` : goal ? `${goal.threshold - c.balance} more to get ${goal.title}`
     : next ? `Your balance: ${c.balance}` : 'No rewards are available right now.';
-  $('rewardList').replaceChildren(...c.rewards.map(r => row(`${r.title} at ${r.threshold}: ${
+  $('rewardList').replaceChildren(...c.rewards.map(r => row(`${r.title} at ${r.threshold}${until(r)}: ${
     r.unlocked ? 'unlocked, show this to staff' : c.balance >= r.threshold ? 'already claimed' : `${r.threshold - c.balance} to go`}`)));
   $('status').textContent = c.visits[0]?.status === 'pending' ? 'Your check-in is waiting for staff to confirm it.' : '';
-  if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false; }
-  qr('cardQr', location.href);
+  if (/^https?:/.test(c.business.booking_url)) { $('book').href = c.business.booking_url; $('book').hidden = false;
+    $('book').textContent = { order: 'Order now', wash: 'Book a wash', 'check-in': 'Book a session', purchase: 'Shop now' }[c.business.terms?.visit] || 'Book an appointment'; }
+  const cardQr = await brandedQr(`PB:${token}`, c.business.logo);
+  cardQr.style.cssText = 'width:200px;height:200px;display:block';
+  $('cardQr').replaceChildren(cardQr); $('cardExtras').hidden = false;
   const f = (await db.rpc('get_referral', { p_token: token })).data;
   if (f?.on) {
     const link = `${base}?checkin=${f.code}&ref=${f.ref}`;
