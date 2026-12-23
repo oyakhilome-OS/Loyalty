@@ -44,7 +44,7 @@ nav button{background:none;text-align:left;color:#bcd0c7}nav button[aria-current
 #badge{background:var(--accent);color:#1d1400;border-radius:99px;padding:0 7px;margin-left:6px}#badge:empty{display:none}
 body.app .card,body.app #out{display:none}
 body.app[data-tab=rewards] .card{display:block;position:static;max-width:420px}
-body.app[data-tab=admin] section[data-tab=admin]{display:block}
+body.app[data-tab=admin] section[data-tab=admin],body.app[data-tab=reports] section[data-tab=reports]{display:block}
 body.app[data-tab=admin] #out,body.app[data-tab=more] #out{display:inline-block}
 body.app section[data-tab]{display:none}
 body.app[data-tab=overview] section[data-tab=overview],body.app[data-tab=checkin] section[data-tab=checkin],body.app[data-tab=customers] section[data-tab=customers],body.app[data-tab=messages] section[data-tab=messages],body.app[data-tab=rewards] section[data-tab=rewards],body.app[data-tab=more] section[data-tab=more]{display:block}
@@ -57,7 +57,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 </style>
 </head>
 <body>
-<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
+<nav id="nav" aria-label="Sections"><button type="button" data-go="overview">Overview</button><button type="button" data-go="checkin">Check-in<b id="badge"></b></button><button type="button" data-go="customers">Customers</button><button type="button" data-go="messages">Follow-ups</button><button type="button" data-go="rewards">Rewards</button><button type="button" data-go="reports">Reports</button><button type="button" data-go="more">More</button><button type="button" data-go="admin" hidden>Admin</button></nav>
 <main>
 <section>
   <h1 id="title">Sign in</h1>
@@ -182,6 +182,15 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
         <button>Save plan</button>
       </form>
       <h2>Platform activity</h2><div id="adminFeed"></div>
+    </section>
+    <section data-tab="reports">
+      <div class="panel">
+        <label>From<input type="date" id="from"></label>
+        <label>To<input type="date" id="to"></label>
+        <button type="button" id="csv">Download CSV</button>
+      </div>
+      <div class="metrics" id="report"></div>
+      <h2>Follow-up results</h2><div id="campaigns"></div>
     </section>
     <section data-tab="more">
       <p class="panel" id="myPlan"></p>
@@ -492,6 +501,7 @@ async function fetchAll(query) {  // Supabase returns at most 1000 rows per requ
   }
 }
 function dashboard(visits, claims) {
+  allClaims = claims;
   const done = visits.filter(v => v.status === 'approved');
   const age = d => (Date.now() - new Date(d)) / DAY;
   const counts = {}, repeats = [];
@@ -724,6 +734,7 @@ async function loadStaff(b, p, r) {
   listFilters();
   listPeople();
   await loadFollowups();
+  report();
   if (openId) await openProfile(openId);
 }
 $('search').oninput = listPeople;
@@ -797,6 +808,64 @@ $('planForm').onsubmit = e => { e.preventDefault(); const f = $('planForm'); run
   check(await db.from('plans').upsert({ name: f.pn.value.trim(), price_monthly: +f.price.value, max_customers: f.cap.value ? +f.cap.value : null }, { onConflict: 'name' }));
   f.reset(); await route();
 }); };
+
+// Reports
+let allClaims = [], reportRows = [];
+function report() {
+  if (!$('to').value) $('to').value = dayKey(Date.now());
+  if (!$('from').value) $('from').value = dayKey(Date.now() - 29 * DAY);
+  const start = +new Date(`${$('from').value}T00:00:00+02:00`), end = +new Date(`${$('to').value}T23:59:59.999+02:00`);
+  if (!(start <= end)) { $('report').textContent = 'Choose a start date before the end date.'; $('campaigns').replaceChildren(); reportRows = []; return; }
+  const at = x => +new Date(x.created_at), within = x => at(x) >= start && at(x) <= end;
+  const done = visitsAll.filter(v => v.status === 'approved');
+  const visits = done.filter(within), active = new Set(visits.map(v => v.customer_id));
+  const before = new Set(done.filter(v => at(v) < start && at(v) >= start - (end - start)).map(v => v.customer_id));
+  const last = {}, gaps = [];
+  for (const v of done) {  // oldest first
+    if (last[v.customer_id] && within(v)) gaps.push((at(v) - last[v.customer_id]) / DAY);
+    last[v.customer_id] = at(v);
+  }
+  const claims = allClaims.filter(within), refsIn = referrals.filter(within);
+  const seen = new Set(done.filter(v => at(v) <= end && at(v) > end - 30 * DAY).map(v => v.customer_id));
+  const quiet = people.filter(c => at(c) <= end - 30 * DAY && !seen.has(c.id)).length;
+  const rand = n => `R${n.toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
+  const spend = list => list.reduce((n, v) => n + Number(v.amount || 0), 0);
+  const paid = done.filter(v => v.amount != null && at(v) <= end), payers = new Set(paid.map(v => v.customer_id)).size;
+  const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : 'n/a';
+  reportRows = [
+    ['New customers', people.filter(within).length],
+    ['Active customers', active.size],
+    [t('Confirmed visits'), visits.length],
+    [t('Average visits per active customer'), active.size ? (visits.length / active.size).toFixed(1) : 'n/a'],
+    [t('Average days between visits'), gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 'n/a'],
+    ['Retention from the period before', pct([...before].filter(id => active.has(id)).length, before.size)],
+    ['Rewards redeemed', claims.length],
+    ['Active customers who redeemed', pct(new Set(claims.map(x => x.customer_id).filter(id => active.has(id))).size, active.size)],
+    ['Friends joined by referral', refsIn.length],
+    ['Referral conversion', pct(refsIn.filter(r => r.status === 'rewarded').length, refsIn.length)],
+    ['Inactive at end date', quiet],
+    ['Recorded spend', visits.some(v => v.amount != null) ? rand(spend(visits)) : 'n/a'],
+    ['Average recorded spend per customer to date', payers ? rand(spend(paid) / payers) : 'n/a']
+  ];
+  $('report').replaceChildren(...reportRows.map(([name, value]) => {
+    const d = el('div'); d.append(el('span', name), el('b', value)); return d;
+  }));
+  const results = Object.entries(SEGMENTS).map(([key, x]) => {
+    const sent = messages.filter(m => m.segment === key && within(m));
+    const back = done.filter(v => sent.some(m => m.customer_id === v.customer_id && at(v) > at(m) && at(v) - at(m) <= 14 * DAY));
+    return { name: x[0], opened: sent.length, returned: new Set(back.map(v => v.customer_id)).size, value: spend(back) };
+  }).filter(r => r.opened);
+  reportRows.push(...results.map(r => [`Follow-up: ${r.name}`, `${r.opened} opened, ${r.returned} came back within 14 days, ${rand(r.value)} spend`]));
+  $('campaigns').replaceChildren(...results.map(r => row(`${r.name}: ${r.opened} opened, ${r.returned} came back within 14 days${r.value ? `, ${rand(r.value)} spent` : ''}`)));
+  if (!results.length) $('campaigns').textContent = 'No messages opened in this period.';
+}
+$('from').onchange = $('to').onchange = report;
+$('csv').onclick = () => {
+  const cell = v => `"${String(v).replaceAll('"', '""')}"`;
+  const text = [['Measure', 'Value'], ['From', $('from').value], ['To', $('to').value], ...reportRows].map(r => r.map(cell).join(',')).join('\n');
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = 'loyalty-report.csv'; a.click();
+  URL.revokeObjectURL(a.href);
+};
 
 // Customer side
 const join = $('join');
