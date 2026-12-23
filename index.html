@@ -92,6 +92,13 @@ label.tick{display:flex;gap:10px;font-weight:400}.tick input{width:auto}
     <div id="charts"></div>
     <h2>Recent activity</h2>
     <div id="activity"></div>
+    <h2>Follow-ups</h2>
+    <label>Who to message<select id="segment"></select></label>
+    <label>Message<textarea id="template" rows="4"></textarea></label>
+    <p><small>You can use {name}, {business}, {reward}, {link} (their card) and {invite} (their referral link).</small></p>
+    <button type="button" id="saveTemplate">Save message</button>
+    <p id="skipped"></p>
+    <div id="audience"></div>
     <h2>Customers</h2>
     <label>Search by name or phone<input id="search" type="search"></label>
     <label>Show<select id="filter"></select></label>
@@ -307,6 +314,81 @@ $('invite').onsubmit = e => { e.preventDefault(); const f = $('invite'); run(f, 
   check(await db.from('staff_invites').insert({ business_id: bizId, email: f.staffEmail.value.trim().toLowerCase() }));
   f.reset(); await route();
 }); };
+
+// Follow-ups (sent by hand from the staff member's own WhatsApp or email)
+let visitsAll = [], messages = [], refs = {};
+const STOP = ' Reply STOP to opt out.';
+const dayKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
+const readyReward = c => rewards.filter(live).find(r => c.balance >= r.threshold && !used.has(`${c.id} ${r.id} ${c.cycle}`));
+function due(c) {
+  const d = visitsAll.filter(v => v.customer_id === c.id && v.status === 'approved').map(v => +new Date(v.created_at));
+  if (d.length < 2) return false;
+  const left = (d.at(-1) + (d.at(-1) - d[0]) / (d.length - 1) - Date.now()) / DAY;
+  return left <= 3 && left >= -7;
+}
+function birthdaySoon(c) {
+  if (!c.birthday) return false;
+  return Array.from({ length: 8 }, (_, i) => dayKey(Date.now() + i * DAY).slice(5)).includes(c.birthday.slice(5));
+}
+const SEGMENTS = {
+  thanks: ['Visited in the last 2 days', c => c.last_visit && Date.now() - new Date(c.last_visit) < 2 * DAY,
+    'Hi {name}, thank you for visiting {business}! Your card: {link}'],
+  due: ['Due to come back', due, 'Hi {name}, it is about time for your next visit to {business}. Shall we see you this week?'],
+  inactive: ['Not seen for 30 days', c => inactive(c), 'Hi {name}, we miss you at {business}. Come and see us soon. Your card: {link}'],
+  birthday: ['Birthday in the next 7 days', birthdaySoon, 'Happy birthday {name}! Everyone at {business} wishes you a lovely day.'],
+  reward: ['Reward ready', readyReward, 'Hi {name}, you have unlocked {reward} at {business}. Your card: {link}'],
+  refer: ['Invite a friend', c => c.last_visit && !inactive(c), 'Hi {name}, invite a friend to {business} and you both get rewarded: {invite}']
+};
+function fill(c) {
+  const values = { name: c.full_name.split(' ')[0], business: business.name, reward: readyReward(c)?.title ?? 'a reward',
+    link: `${base}?card=${c.card_token}`, invite: `${base}?checkin=${business.checkin_code}&ref=${refs[c.id]}` };
+  return $('template').value.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all) + STOP;
+}
+function listAudience() {
+  const key = $('segment').value, matched = people.filter(SEGMENTS[key][1]);
+  const list = matched.filter(c => c.marketing_consent);
+  $('skipped').textContent = matched.length > list.length
+    ? `${matched.length - list.length} left out: they have not agreed to receive messages.` : '';
+  $('audience').replaceChildren(...list.map(c => {
+    const last = messages.find(m => m.customer_id === c.id && m.segment === key);
+    const info = `${c.full_name}${last ? ` (opened ${day(last.created_at)})` : ''}`;
+    const link = (label, channel, href) => {
+      const a = el('a', label); a.target = '_blank'; a.rel = 'noopener'; a.style.marginRight = '12px';
+      a.onclick = async () => {
+        a.href = href();  // built at click time so it uses the message as typed
+        const m = { business_id: bizId, customer_id: c.id, segment: key, channel };
+        const { error } = await db.from('message_log').insert(m);
+        if (error) $('msg').textContent = error.message;
+        else messages.unshift({ ...m, created_at: new Date().toISOString() });
+      };
+      a.href = href(); return a;
+    };
+    return row(info, link('WhatsApp', 'whatsapp', () => `https://wa.me/${c.phone.slice(1)}?text=${encodeURIComponent(fill(c))}`),
+      ...(c.email ? [link('Email', 'email', () => `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(business.name)}&body=${encodeURIComponent(fill(c))}`)] : []));
+  }));
+  if (!list.length) $('audience').textContent = 'Nobody in this list right now.';
+}
+function pickSegment() {
+  const key = $('segment').value;
+  $('template').value = business.templates?.[key] || SEGMENTS[key][2];
+  listAudience();
+}
+async function loadFollowups() {
+  messages = await fetchAll(() => db.from('message_log').select('*').eq('business_id', bizId).order('created_at', { ascending: false }).order('id'));
+  refs = Object.fromEntries((await fetchAll(() => db.from('customers').select('id, ref_code').eq('business_id', bizId).order('id'))).map(x => [x.id, x.ref_code]));
+  const was = $('segment').value;
+  $('segment').replaceChildren(...Object.entries(SEGMENTS).map(([k, x]) => new Option(`${x[0]} (${people.filter(x[1]).length})`, k)));
+  $('segment').value = was || 'thanks';
+  $('saveTemplate').hidden = !isOwner;
+  pickSegment();
+}
+$('segment').onchange = pickSegment;
+$('saveTemplate').onclick = async () => {
+  const templates = { ...business.templates, [$('segment').value]: $('template').value };
+  const { error } = await db.from('businesses').update({ templates }).eq('id', bizId);
+  if (!error) business.templates = templates;
+  alert(error ? error.message : 'Message saved.');
+};
 
 // Staff side
 async function fetchAll(query) {  // Supabase returns at most 1000 rows per request
@@ -543,10 +625,11 @@ async function loadStaff(b, p, r) {
   if (!waiting.length) $('pending').textContent = 'No check-ins waiting.';
   referrals = await fetchAll(() => db.from('referrals').select('*').eq('business_id', bizId).order('created_at').order('id'));
   people = await fetchAll(() => db.from('customer_summary').select('*').eq('business_id', bizId).order('full_name').order('id'));
-  dashboard(await fetchAll(() => db.from('visits').select('id, customer_id, status, amount, created_at')
+  dashboard(visitsAll = await fetchAll(() => db.from('visits').select('id, customer_id, status, amount, created_at')
     .eq('business_id', bizId).order('created_at').order('id')), claims);
   listFilters();
   listPeople();
+  await loadFollowups();
   if (openId) await openProfile(openId);
 }
 $('search').oninput = listPeople;
