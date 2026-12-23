@@ -111,11 +111,17 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
     <div id="activity"></div>
     </section>
     <section data-tab="checkin">
+    <div class="panel">
+      <h2>Scan a customer card</h2>
+      <p>Ask the customer to show the QR code on their card.</p>
+      <button type="button" id="scan">Open scanner</button> <button type="button" class="link" id="stopScan" hidden>Close scanner</button>
+      <div id="reader" style="max-width:360px"></div>
+    </div>
     <h2>Waiting for approval</h2>
     <button class="link" type="button" id="refresh">Refresh list</button>
     <div id="pending"></div>
-    <h2>Your check-in QR code</h2>
-    <p>Print this and put it at your counter.</p>
+    <h2>Your counter QR code</h2>
+    <p>Print this so new customers can sign up. It also works as a backup check-in.</p>
     <div class="qr" id="bizQr"></div>
     <p><a id="bizLink" target="_blank">Open the check-in page</a></p>
 </section>
@@ -186,7 +192,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 
   <div id="my" hidden>
     <p id="status"></p>
-    <p>Save this page to get back to your card.</p>
+    <p>Show this code to staff on each visit. Save this page to get back to your card.</p>
     <div class="qr" id="cardQr"></div>
     <p><a id="book" target="_blank" rel="noopener" hidden>Book or order</a></p>
     <div id="share" hidden>
@@ -215,6 +221,7 @@ nav button{flex:1;text-align:center;padding:9px 6px;font-size:12px;white-space:n
 <div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // Paste from Supabase: Project Settings > API. Use the anon (public) key, never service_role.
@@ -327,7 +334,14 @@ const rpc = async (name, args) => check(await db.rpc(name, args)).data;
 function qr(id, text) { $(id).replaceChildren(); new QRCode($(id), { text, width: 180, height: 180 }); }
 
 // Navigation and pop-ups
+let scanner = null;
+async function stopScan() {
+  const active = scanner; scanner = null;
+  $('scan').hidden = false; $('stopScan').hidden = true;
+  if (active) { try { await active.stop(); active.clear(); } catch {} }
+}
 function go(tab) {
+  if (tab !== 'checkin') stopScan();
   document.body.dataset.tab = tab;
   document.querySelectorAll('[data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === tab));
   scrollTo(0, 0);
@@ -691,6 +705,38 @@ async function loadStaff(b, p, r) {
 }
 $('search').oninput = listPeople;
 $('refresh').onclick = () => route().catch(e => $('msg').textContent = e.message);
+
+// Staff scanner
+async function scanned(text) {
+  await stopScan();
+  try {
+    let token = null;
+    try { token = new URL(text).searchParams.get('card'); } catch {}
+    const c = token && people.find(x => x.card_token === token);
+    if (!c) return toast('That is not a customer card for this business.');
+    const waiting = check(await db.from('visits').select('id').eq('customer_id', c.id).eq('status', 'pending').limit(1)).data[0];
+    if (!await ask(`Record ${word} for ${c.full_name}?`)) return;
+    const amount = await askAmount();
+    if (amount === false) return;
+    if (waiting) await rpc('approve_visit', { p_visit: waiting.id, p_amount: amount });
+    else await rpc('record_visit', { p_customer: c.id, p_amount: amount });
+    await route();
+    const now = people.find(x => x.id === c.id);
+    const reward = now && readyReward(now);
+    toast(reward ? `Confirmed. ${c.full_name} can now claim: ${reward.title}` : `Confirmed for ${c.full_name}.`);
+  } catch (e) { toast(e.message); }
+}
+$('scan').onclick = async () => {
+  $('scan').hidden = true; $('stopScan').hidden = false;
+  const current = scanner = new Html5Qrcode('reader');
+  let done = false;
+  try {
+    await current.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 },
+      text => { if (!done) { done = true; scanned(text); } });
+    if (scanner !== current) await current.stop();  // closed while the camera was starting
+  } catch { await stopScan(); toast('Camera unavailable. Allow camera access and try again.'); }
+};
+$('stopScan').onclick = stopScan;
 
 // Customer side
 const join = $('join');
